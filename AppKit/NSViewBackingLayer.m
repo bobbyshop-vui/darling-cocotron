@@ -16,6 +16,10 @@
     return _owningView;
 }
 
+- (id) NS_view {
+    return _owningView;
+}
+
 - (void) _setOwningView: (NSView *) view {
     _owningView = view;
 }

@@ -203,6 +203,11 @@ const CGFloat NSTableViewDefaultRowHeight = 16.0f;
         if ([keyed containsValueForKey: @"NSSelectionHighlightStyle"])
             _selectionHighlightStyle = (NSTableViewSelectionHighlightStyle)
                     [keyed decodeIntForKey: @"NSSelectionHighlightStyle"];
+        else if ([keyed containsValueForKey:
+                                @"NSTableViewSelectionHighlightStyle"])
+            _selectionHighlightStyle = (NSTableViewSelectionHighlightStyle)
+                    [keyed decodeIntForKey:
+                                    @"NSTableViewSelectionHighlightStyle"];
         if ([keyed containsValueForKey: @"NSColumnAutoresizingStyle"])
             _columnAutoresizingStyle = (NSTableViewColumnAutoresizingStyle)
                     [keyed decodeIntegerForKey: @"NSColumnAutoresizingStyle"];
@@ -790,6 +795,9 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
 - (void) setSelectionHighlightStyle: (NSTableViewSelectionHighlightStyle) value
 {
     _selectionHighlightStyle = value;
+    // A source list has a background of its own.
+    if (value == NSTableViewSelectionHighlightStyleSourceList)
+        [self setBackgroundColor: [NSColor _sourceListBackgroundColor]];
     [self setNeedsDisplay: YES];
 }
 

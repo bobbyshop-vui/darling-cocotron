@@ -1500,6 +1500,13 @@ static NSSize scaledImageSizeInFrameSize(NSSize imageSize, NSSize frameSize,
         break;
     }
 
+    // A button without a title or an image still has the height of a line
+    if ([self isBordered] || [self isBezeled]) {
+        NSFont *font = [self font];
+        result.height = MAX(result.height,
+                            ceil([font ascender] - [font descender]));
+    }
+
     // Add some margin
     result.width += 4;
     if ([self isBordered] || [self isBezeled]) {

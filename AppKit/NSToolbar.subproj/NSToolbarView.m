@@ -137,14 +137,6 @@ NSString *const _NSToolbarItemIdentifierPboardType = @"NSToolbarItemIdentifierPb
     NSInteger totalNonSpace = 0, totalVisibleNonSpace = 0;
     NSInteger totalVisible = 0;
 
-    NSInteger priorities[4] = {
-            NSToolbarItemVisibilityPriorityUser,
-            NSToolbarItemVisibilityPriorityHigh,
-            NSToolbarItemVisibilityPriorityStandard,
-            NSToolbarItemVisibilityPriorityLow,
-    };
-    int priorityCount = 4;
-
     [_visibleItems removeAllObjects];
 
     for (NSUInteger i = 0; i < count; i++) {
@@ -171,30 +163,38 @@ NSString *const _NSToolbarItemIdentifierPboardType = @"NSToolbarItemIdentifierPb
         }
     }
 
-    // Consume available space based on priority.
-    for (int p = 0; p < priorityCount; p++) {
-        NSInteger priority = priorities[p];
+    // Consume available space based on priority, which can be any number. Of
+    // items with the same priority, the first ones go first.
+    NSUInteger order[count];
+    for (NSUInteger i = 0; i < count; i++) {
+        NSInteger priority = [(NSToolbarItem *) items[i] visibilityPriority];
+        NSUInteger position = i;
 
-        for (NSUInteger i = 0; i < count; i++) {
-            NSToolbarItem *item = items[i];
+        while (position > 0 &&
+               [(NSToolbarItem *) items[order[position - 1]]
+                       visibilityPriority] < priority) {
+            order[position] = order[position - 1];
+            position--;
+        }
+        order[position] = i;
+    }
 
-            if ([item visibilityPriority] == priority) {
-                CGFloat availableWidth = desiredWidth - consumedWidth;
+    for (NSUInteger k = 0; k < count; k++) {
+        NSUInteger i = order[k];
+        CGFloat availableWidth = desiredWidth - consumedWidth;
 
-                // If there are still items which can go in the overflow menu we
-                // need to accomodate the menu.
-                if (totalVisibleNonSpace + 1 < totalNonSpace)
-                    availableWidth -= overflowSize.width;
+        // If there are still items which can go in the overflow menu we
+        // need to accomodate the menu.
+        if (totalVisibleNonSpace + 1 < totalNonSpace)
+            availableWidth -= overflowSize.width;
 
-                if (frames[i].size.width < availableWidth) {
-                    [_visibleItems addObject: item];
-                    visible[i] = YES;
-                    totalVisible++;
-                    consumedWidth += frames[i].size.width;
-                    if (notSpace[i])
-                        totalVisibleNonSpace++;
-                }
-            }
+        if (frames[i].size.width < availableWidth) {
+            [_visibleItems addObject: items[i]];
+            visible[i] = YES;
+            totalVisible++;
+            consumedWidth += frames[i].size.width;
+            if (notSpace[i])
+                totalVisibleNonSpace++;
         }
     }
 
@@ -244,6 +244,51 @@ NSString *const _NSToolbarItemIdentifierPboardType = @"NSToolbarItemIdentifierPb
                                    resultHeight)];
     }
 
+    // One item can ask for the middle of the toolbar. The flexible spaces on
+    // both sides then make up for the difference.
+    NSUInteger centered = NSNotFound;
+    for (NSUInteger i = 0; i < count; i++) {
+        if (visible[i] && [(NSToolbarItem *) items[i] wantsToBeCentered])
+            centered = i;
+    }
+
+    CGFloat centeredX = 0;
+    if (centered != NSNotFound) {
+        CGFloat before = leftMargin, after = rightMargin;
+        NSUInteger flexibleBefore = 0, flexibleAfter = 0;
+
+        if (_overflow)
+            after += overflowSize.width;
+        for (NSUInteger i = 0; i < count; i++) {
+            if (!visible[i] || i == centered)
+                continue;
+            CGFloat width = isFlexible[i] ? 0 : frames[i].size.width;
+            if (i < centered) {
+                before += width;
+                flexibleBefore += isFlexible[i];
+            } else {
+                after += width;
+                flexibleAfter += isFlexible[i];
+            }
+        }
+
+        centeredX = floor((desiredWidth - frames[centered].size.width) / 2);
+        CGFloat spareBefore = centeredX - before;
+        CGFloat spareAfter = desiredWidth - after - centeredX -
+                             frames[centered].size.width;
+
+        if (spareBefore < 0 || spareAfter < 0) {
+            centered = NSNotFound;
+        } else {
+            for (NSUInteger i = 0; i < count; i++) {
+                if (isFlexible[i])
+                    frames[i].size.width =
+                            floor(i < centered ? spareBefore / flexibleBefore
+                                               : spareAfter / flexibleAfter);
+            }
+        }
+    }
+
     CGFloat x = leftMargin;
 
     for (NSUInteger i = 0; i < count; i++) {
@@ -251,7 +296,11 @@ NSString *const _NSToolbarItemIdentifierPboardType = @"NSToolbarItemIdentifierPb
         if (!visible[i]) {
             [[item _enclosingView] removeFromSuperview];
         } else {
+            if (i == centered)
+                x = centeredX;
             frames[i].origin.x = x;
+            frames[i].origin.y =
+                    floor((resultHeight - frames[i].size.height) / 2);
             [item _setItemViewFrame: frames[i]];
             if ([item _enclosingView] != self) {
                 [self addSubview: [item _enclosingView]];

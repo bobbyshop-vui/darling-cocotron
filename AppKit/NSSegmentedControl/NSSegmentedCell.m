@@ -357,7 +357,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     for (int i = 0; i < [self segmentCount]; ++i) {
         NSCell *cell = [self _cellForSegment: i];
         NSSize size = [cell cellSize];
-        cellSize.width += size.width;
+        CGFloat width = [self widthForSegment: i];
+        cellSize.width += (width > 0) ? width : size.width;
         cellSize.height = MAX(size.height, cellSize.height);
     }
     return cellSize;

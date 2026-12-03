@@ -153,6 +153,7 @@ typedef NS_ENUM(NSInteger, NSColorSystemEffect) {
 + (NSColor *) selectedControlTextColor;
 + (NSColor *) disabledControlTextColor;
 + (NSColor *) controlBackgroundColor;
++ (NSColor *) _sourceListBackgroundColor;
 + (NSColor *) controlDarkShadowColor;
 + (NSColor *) controlHighlightColor;
 + (NSColor *) controlLightHighlightColor;

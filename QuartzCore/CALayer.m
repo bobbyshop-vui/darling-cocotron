@@ -516,6 +516,12 @@ static CGPoint CALayerPointFromRoot(CALayer *layer, CGPoint point) {
         [_superlayer _sublayerDidChange];
 }
 
+// (AppKit's name for the view a layer belongs to)
+- (id) NS_view {
+    return [[_attributes objectForKey: CALayerHostViewKey]
+            nonretainedObjectValue];
+}
+
 - (void) _setHostView: (id) view {
     if (view != nil)
         [_attributes setObject: [NSValue valueWithNonretainedObject: view]

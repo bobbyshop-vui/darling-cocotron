@@ -663,8 +663,9 @@ static char NSToolbarItemWantsToBeCenteredKey;
     }
 
     if ([_toolbar displayMode] != NSToolbarDisplayModeLabelOnly) {
-        if ([self view] == nil) {
-            NSImage *image = [self image];
+        NSImage *image = [self image];
+
+        if ([self view] == nil && image != nil) {
             NSRect imageRect;
 
             if ([_toolbar sizeMode] == NSToolbarSizeModeSmall)
@@ -689,8 +690,8 @@ static char NSToolbarItemWantsToBeCenteredKey;
             if ([self isEnabled] == NO) {
                 [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.33] set];
                 NSRectFillUsingOperation(imageRect, NSCompositeSourceAtop);
+                CGContextEndTransparencyLayer(ctx);
             }
-            CGContextEndTransparencyLayer(ctx);
         }
     }
 }

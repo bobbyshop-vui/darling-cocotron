@@ -64,6 +64,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 - (NSRect) availableRectForSubview {
     NSRect rect = [self bounds];
     CGFloat labelHeight = [_toolbarItem _labelSize].height;
+
+    if (labelHeight <= 0)
+        return rect;
     rect.size.height -= labelHeight;
     rect.origin.y +=
             labelHeight +
@@ -79,12 +82,22 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
         // Center the subview within the bounds
         NSRect availableRect = [self availableRectForSubview];
         NSRect viewRect = [view frame];
+        NSSize minSize = [_toolbarItem minSize];
+        NSSize maxSize = [_toolbarItem maxSize];
+
+        // A view that can have several widths gets the width of the item
+        if (maxSize.width > minSize.width)
+            viewRect.size.width = MAX(MIN(NSWidth(availableRect), maxSize.width),
+                                      minSize.width);
 
         // Center the subview within the available bounds
         viewRect.origin.x = NSMinX(availableRect) +
                             (NSWidth(availableRect) - NSWidth(viewRect)) / 2.f;
-        // Align top
+        // Align top, or center when there is no label
         viewRect.origin.y = NSMinY(availableRect);
+        if ([_toolbarItem _labelSize].height <= 0)
+            viewRect.origin.y +=
+                    floor((NSHeight(availableRect) - NSHeight(viewRect)) / 2);
         [view setFrame: viewRect];
     }
 }

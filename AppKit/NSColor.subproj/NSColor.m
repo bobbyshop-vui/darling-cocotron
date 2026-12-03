@@ -381,6 +381,11 @@ static NSColorSpaceName NSColorSpaceNameForComponentCount(NSInteger count) {
                                colorName: @"controlBackgroundColor"];
 }
 
++ (NSColor *) _sourceListBackgroundColor {
+    return [NSColor colorWithCatalogName: @"System"
+                               colorName: @"_sourceListBackgroundColor"];
+}
+
 + (NSColor *) controlDarkShadowColor {
     return [NSColor colorWithCatalogName: @"System"
                                colorName: @"controlDarkShadowColor"];
