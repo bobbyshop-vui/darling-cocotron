@@ -412,6 +412,10 @@ static int untitled_document_number = 0;
     return _changeCount != 0 || [_activeEditors count] > 0;
 }
 
+- (BOOL) hasRecentChanges {
+    return _changeCount != 0;
+}
+
 - (void) updateChangeCount: (NSDocumentChangeType) changeType {
     int count = [_windowControllers count];
 

@@ -623,9 +623,13 @@ static CGAffineTransform concatViewTransform(CGAffineTransform result,
     }
 
     // Apply bounds scaling to fit in the frame
-    CGAffineTransform scale =
-            CGAffineTransformMakeScale(NSWidth(frame) / NSWidth(bounds),
-                                       NSHeight(frame) / NSHeight(bounds));
+    // (an empty side has no scale, and a transform with one can't be inverted)
+    CGFloat scaleX = 1, scaleY = 1;
+    if (NSWidth(frame) != 0 && NSWidth(bounds) != 0)
+        scaleX = NSWidth(frame) / NSWidth(bounds);
+    if (NSHeight(frame) != 0 && NSHeight(bounds) != 0)
+        scaleY = NSHeight(frame) / NSHeight(bounds);
+    CGAffineTransform scale = CGAffineTransformMakeScale(scaleX, scaleY);
     result = CGAffineTransformConcat(scale, result);
 
     if ([view boundsRotation] != 0.0)
@@ -1160,14 +1164,19 @@ static inline void buildTransformsIfNeeded(NSView *self) {
             CGPointApplyAffineTransform(point, toWindow), fromWindow);
 }
 
+// Going between flipped and other views turns no size around.
+static NSSize NSViewPositiveSize(NSSize size) {
+    return NSMakeSize(fabs(size.width), fabs(size.height));
+}
+
 - (NSSize) convertSize: (NSSize) size fromView: (NSView *) viewOrNil {
     NSView *fromView =
             (viewOrNil != nil) ? viewOrNil : [[self window] _backgroundView];
     CGAffineTransform toWindow = [fromView transformToWindow];
     CGAffineTransform fromWindow = [self transformFromWindow];
 
-    return CGSizeApplyAffineTransform(
-            CGSizeApplyAffineTransform(size, toWindow), fromWindow);
+    return NSViewPositiveSize(CGSizeApplyAffineTransform(
+            CGSizeApplyAffineTransform(size, toWindow), fromWindow));
 }
 
 - (NSSize) convertSize: (NSSize) size toView: (NSView *) viewOrNil {
@@ -1176,8 +1185,8 @@ static inline void buildTransformsIfNeeded(NSView *self) {
     CGAffineTransform toWindow = [self transformToWindow];
     CGAffineTransform fromWindow = [toView transformFromWindow];
 
-    return CGSizeApplyAffineTransform(
-            CGSizeApplyAffineTransform(size, toWindow), fromWindow);
+    return NSViewPositiveSize(CGSizeApplyAffineTransform(
+            CGSizeApplyAffineTransform(size, toWindow), fromWindow));
 }
 
 - (NSRect) convertRect: (NSRect) rect fromView: (NSView *) viewOrNil {

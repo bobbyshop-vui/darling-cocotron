@@ -17,6 +17,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSAnimation.h>
+#import <AppKit/NSApplication.h>
 #import <AppKit/NSRaise.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSRunLoop.h>
@@ -46,7 +47,7 @@ static char _stopAnimationInfoKey;
 {
     _duration = duration;
     _curve = curve;
-    _frameRate = 10;
+    _frameRate = 30;
     _blockingMode = NSAnimationBlocking;
     _delegate = nil;
     _progressMarks = [NSMutableArray new];
@@ -195,7 +196,20 @@ static char _stopAnimationInfoKey;
 }
 
 - (float) currentValue {
-    return _currentValue;
+    if ([_delegate respondsToSelector: @selector(animation:valueForProgress:)])
+        return [_delegate animation: self valueForProgress: _currentProgress];
+
+    float p = _currentProgress;
+    switch (_curve) {
+    case NSAnimationEaseInOut:
+        return p * p * (3 - 2 * p);
+    case NSAnimationEaseIn:
+        return p * p;
+    case NSAnimationEaseOut:
+        return p * (2 - p);
+    default:
+        return p;
+    }
 }
 
 - (BOOL) isAnimating {
@@ -274,12 +288,12 @@ static char _stopAnimationInfoKey;
         progress = MAX(0.0, MIN(1.0, progress));
         [self setCurrentProgress: progress];
 
-        if (progress >= 1.0) {
+        // (the last step may have stopped the animation already)
+        if (progress >= 1.0 && _isAnimating) {
+            [self _finishAnimating];
             if ([_delegate respondsToSelector: @selector(animationDidEnd:)])
                 [_delegate performSelector: @selector(animationDidEnd:)
                                 withObject: self];
-
-            [self stopAnimation];
         }
     }
 }
@@ -287,7 +301,7 @@ static char _stopAnimationInfoKey;
 - (void) timer: (NSTimer *) timer {
     NSTimeInterval currentTime = [NSDate timeIntervalSinceReferenceDate];
     NSTimeInterval elapsedTime = currentTime - _startTime;
-    CGFloat progress = elapsedTime / _duration;
+    CGFloat progress = (_duration > 0) ? elapsedTime / _duration : 1.0;
 
     [self _setCurrentProgressAndEndIfNeeded: progress];
 }
@@ -303,10 +317,17 @@ static char _stopAnimationInfoKey;
         _isAnimating = YES;
         _startTime = [NSDate timeIntervalSinceReferenceDate];
 
+        if (_duration <= 0) {
+            [self _setCurrentProgressAndEndIfNeeded: 1.0];
+            return;
+        }
+
+        NSTimeInterval interval = 1.0 / ((_frameRate > 0) ? _frameRate : 60);
+
         switch (_blockingMode) {
 
         case NSAnimationBlocking:
-            _timer = [NSTimer timerWithTimeInterval: 1.0 / _frameRate
+            _timer = [NSTimer timerWithTimeInterval: interval
                                              target: self
                                            selector: @selector(timer:)
                                            userInfo: nil
@@ -325,11 +346,20 @@ static char _stopAnimationInfoKey;
             break;
 
         case NSAnimationNonblocking:
-            _timer = [NSTimer scheduledTimerWithTimeInterval: 1.0 / _frameRate
-                                                      target: self
-                                                    selector: @selector(timer:)
-                                                    userInfo: nil
-                                                     repeats: YES];
+            _timer = [NSTimer timerWithTimeInterval: interval
+                                             target: self
+                                           selector: @selector(timer:)
+                                           userInfo: nil
+                                            repeats: YES];
+
+            NSArray *modes = [self runLoopModesForAnimating];
+            if (modes == nil)
+                modes = [NSArray arrayWithObjects: NSDefaultRunLoopMode,
+                                                   NSModalPanelRunLoopMode,
+                                                   NSEventTrackingRunLoopMode,
+                                                   nil];
+            for (NSString *mode in modes)
+                [[NSRunLoop currentRunLoop] addTimer: _timer forMode: mode];
             break;
 
         case NSAnimationNonblockingThreaded:
@@ -358,12 +388,21 @@ static char _stopAnimationInfoKey;
     [pool drain];
 }
 
-- (void) stopAnimation {
+- (void) _finishAnimating {
     if (_isAnimating) {
         _isAnimating = NO;
         [_timer invalidate];
         _timer = nil;
         [self autorelease];
+    }
+}
+
+- (void) stopAnimation {
+    if (_isAnimating) {
+        [self _finishAnimating];
+        if ([_delegate respondsToSelector: @selector(animationDidStop:)])
+            [_delegate performSelector: @selector(animationDidStop:)
+                            withObject: self];
     }
 }
 
