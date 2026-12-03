@@ -55,6 +55,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSFont.h>
 #import <AppKit/NSParagraphStyle.h>
 #import <AppKit/NSStringDrawing.h>
+#import "NSLayoutEngine.h"
 #import <QuartzCore/CALayerContext.h>
 #import <QuartzCore/CATextLayer.h>
 #import <QuartzCore/CATransaction.h>
@@ -111,6 +112,9 @@ const NSViewFullScreenModeOptionKey NSFullScreenModeApplicationPresentationOptio
 - (CGAffineTransform) transformToLayer;
 - (void) _trackingAreasChanged;
 @end
+
+// Goes up whenever some view may need laying out.
+static NSUInteger NSViewLayoutGeneration = 1;
 
 @interface CALayer (HostView)
 - (void) _setHostView: (id) view;
@@ -566,6 +570,8 @@ typedef struct __VFlags {
     if ([_layer isKindOfClass: [NSViewBackingLayer class]])
         [(NSViewBackingLayer *) _layer _setOwningView: nil];
     [self _disownLayer];
+    if ([_layer delegate] == (id) self)
+        [_layer setDelegate: nil];
     [_layer release];
 
     [_layerContext invalidate];
@@ -1236,8 +1242,11 @@ static inline void buildTransformsIfNeeded(NSView *self) {
 
     NSSize oldSize = _bounds.size;
 
-    if (_bounds.size.width == 0 || _bounds.size.height == 0) {
-        // No valid current bounds value - just update it to use the frame size
+    if (_bounds.size.width == 0 || _bounds.size.height == 0 ||
+        _frame.size.width == 0 || _frame.size.height == 0 ||
+        (_frameRotation == 0 && NSEqualSizes(_bounds.size, _frame.size))) {
+        // The bounds are not scaled (or there is no telling how): they have the
+        // size of the frame.
         _bounds.size = frame.size;
     } else {
         // Get the bounds->frame transform
@@ -1249,6 +1258,8 @@ static inline void buildTransformsIfNeeded(NSView *self) {
 
         _bounds.size = CGSizeApplyAffineTransform(frame.size, transform);
     }
+    if (!NSEqualSizes(_frame.size, frame.size))
+        [self setNeedsLayout: YES];
     _frame = frame;
 
     [_window invalidateCursorRectsForView: self]; // this also invalidates
@@ -2138,6 +2149,50 @@ static void NSViewDrawLayerImage(CGContextRef ctx, id contents, CGRect rect,
     CGContextRestoreGState(ctx);
 }
 
+// Where the gravity of a layer puts its image.
+static CGRect NSViewLayerContentsRect(CALayer *layer, CGRect bounds,
+                                      BOOL flipped)
+{
+    NSString *gravity = [layer contentsGravity];
+    id contents = [layer contents];
+    CGFloat scale = [layer contentsScale] > 0 ? [layer contentsScale] : 1;
+    CGSize size;
+
+    if (gravity == nil || contents == nil ||
+        [gravity isEqual: kCAGravityResize])
+        return bounds;
+    if ([contents isKindOfClass: [NSImage class]])
+        size = NSSizeToCGSize([(NSImage *) contents size]);
+    else
+        size = CGSizeMake(CGImageGetWidth((CGImageRef) contents) / scale,
+                          CGImageGetHeight((CGImageRef) contents) / scale);
+    if (size.width <= 0 || size.height <= 0)
+        return bounds;
+
+    if ([gravity isEqual: kCAGravityResizeAspect] ||
+        [gravity isEqual: kCAGravityResizeAspectFill]) {
+        CGFloat x = bounds.size.width / size.width;
+        CGFloat y = bounds.size.height / size.height;
+        CGFloat factor = [gravity isEqual: kCAGravityResizeAspect] ? MIN(x, y)
+                                                                    : MAX(x, y);
+        size.width *= factor;
+        size.height *= factor;
+    }
+
+    CGRect rect = {bounds.origin, size};
+    NSString *name = [gravity lowercaseString];
+    if ([name hasSuffix: @"right"])
+        rect.origin.x = CGRectGetMaxX(bounds) - size.width;
+    else if (![name hasSuffix: @"left"])
+        rect.origin.x = CGRectGetMidX(bounds) - size.width / 2;
+    // Top is where y is greatest, unless the geometry is flipped.
+    if ([name hasPrefix: flipped ? @"bottom" : @"top"])
+        rect.origin.y = CGRectGetMaxY(bounds) - size.height;
+    else if (![name hasPrefix: flipped ? @"top" : @"bottom"])
+        rect.origin.y = CGRectGetMidY(bounds) - size.height / 2;
+    return rect;
+}
+
 static void NSViewDrawTextLayer(CATextLayer *layer, CGRect bounds) {
     id string = [layer string];
 
@@ -2242,8 +2297,10 @@ static void NSViewDrawForeignSublayers(CALayer *layer, CGContextRef ctx, NSArray
         if ([sublayer masksToBounds])
             CGContextClipToRect(ctx, bounds);
         NSViewFillLayerBackground(ctx, sublayer, bounds);
-        NSViewDrawLayerImage(ctx, [sublayer contents], bounds,
-                             flipped != [sublayer isGeometryFlipped]);
+        BOOL down = flipped != [sublayer isGeometryFlipped];
+        NSViewDrawLayerImage(ctx, [sublayer contents],
+                             NSViewLayerContentsRect(sublayer, bounds, down),
+                             down);
         if ([sublayer isKindOfClass: [CATextLayer class]])
             NSViewDrawTextLayer((CATextLayer *) sublayer, bounds);
         [sublayer drawInContext: ctx];
@@ -2265,6 +2322,11 @@ static BOOL NSViewPaintingLayers = NO;
 - (void) _hostedLayersDidChange {
     if (!NSViewPaintingLayers)
         [self setNeedsDisplay: YES];
+}
+
+- (void) _layerNeedsLayout {
+    NSViewLayoutGeneration++;
+    [_window setViewsNeedDisplay: YES];
 }
 
 // Backing layers know their view; others are told here.
@@ -2383,6 +2445,8 @@ static BOOL NSViewPaintingLayers = NO;
         if ([_layer isKindOfClass: [NSViewBackingLayer class]])
             [(NSViewBackingLayer *) _layer _setOwningView: self];
         [self _adoptLayer];
+        if ([_layer delegate] == nil)
+            [_layer setDelegate: (id) self];
         configureLayerGeometry(self);
     }
 
@@ -3634,7 +3698,7 @@ static NSView *viewBeingPrinted = nil;
 - (void) setNeedsUpdateConstraints: (BOOL) flag {
     _needsUpdateConstraints = flag;
     if (flag)
-        _needsLayout = YES;
+        [self setNeedsLayout: YES];
 }
 
 - (void) updateConstraints {
@@ -3647,19 +3711,56 @@ static NSView *viewBeingPrinted = nil;
 
 - (void) setNeedsLayout: (BOOL) flag {
     _needsLayout = flag;
+    if (flag) {
+        NSViewLayoutGeneration++;
+        [_window setViewsNeedDisplay: YES];
+    }
 }
 
 - (void) layout {
     _needsLayout = NO;
 }
 
-- (void) layoutSubtreeIfNeeded {
+- (void) _updateConstraintsInSubtree {
+    for (NSView *subview in [[_subviews copy] autorelease])
+        [subview _updateConstraintsInSubtree];
     if (_needsUpdateConstraints)
         [self updateConstraints];
+}
+
+- (void) _layOutSubtree {
     if (_needsLayout)
         [self layout];
+    if ([_layer needsLayout])
+        [_layer layoutIfNeeded];
     for (NSView *subview in [[_subviews copy] autorelease])
-        [subview layoutSubtreeIfNeeded];
+        [subview _layOutSubtree];
+}
+
+// Laying out a view can change the constraints and frames of others, so this
+// goes on until nothing changes.
+- (void) layoutSubtreeIfNeeded {
+    static BOOL layingOut = NO;
+
+    if (layingOut)
+        return;
+    layingOut = YES;
+    @try {
+        for (int pass = 0; pass < 8; pass++) {
+            NSUInteger generation = NSViewLayoutGeneration;
+            [self _updateConstraintsInSubtree];
+            NSLayoutEngineLayOutSubtree(self);
+            [self _layOutSubtree];
+            if (generation == NSViewLayoutGeneration)
+                break;
+        }
+    } @finally {
+        layingOut = NO;
+    }
+}
+
++ (NSUInteger) _layoutGeneration {
+    return NSViewLayoutGeneration;
 }
 
 - (NSSize) intrinsicContentSize {

@@ -42,6 +42,7 @@ static NSString *const CALayerHostViewKey = @"__darlingHostView";
 
 @interface NSObject (CALayerHostView)
 - (void) _hostedLayersDidChange;
+- (void) _layerNeedsLayout;
 @end
 
 @interface CALayer (DynamicProperties)
@@ -558,8 +559,7 @@ static CGPoint CALayerPointFromRoot(CALayer *layer, CGPoint point) {
     if (!CGSizeEqualToSize(oldSize, value.size)) {
         if ([self layoutManager] == nil)
             [self resizeSublayersWithOldSize: oldSize];
-        else
-            [self setNeedsLayout];
+        [self setNeedsLayout];
         if ([self needsDisplayOnBoundsChange])
             [self setNeedsDisplay];
         [self _layerDidChange];
@@ -841,6 +841,9 @@ static CGPoint CALayerPointFromRoot(CALayer *layer, CGPoint point) {
 static NSString *const CALayerNeedsLayoutKey = @"__darlingNeedsLayout";
 
 - (void) setNeedsLayout {
+    id view = [[_attributes objectForKey: CALayerHostViewKey]
+            nonretainedObjectValue];
+    [view _layerNeedsLayout];
     if (![self needsLayout])
         [self _layerDidChange];
     [_attributes setObject: [NSNumber numberWithBool: YES]

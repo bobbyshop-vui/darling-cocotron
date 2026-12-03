@@ -451,6 +451,7 @@ set(AppKit_sources
 	NSSpaceTouchBarItem.m
 	NSStackView.m
 	NSCoreTypesetter.m
+	NSLayoutEngine.m
 	NSTableCellView.m
 	NSTableView+ViewBased.m
 	NSTableRowView.m

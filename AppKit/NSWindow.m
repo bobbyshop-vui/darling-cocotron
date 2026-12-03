@@ -240,6 +240,12 @@ static BOOL NSWindowGestureRecognizersConsume(NSView *view, NSEvent *event) {
     return view != nil && [view _gestureRecognizersHandleEvent: event];
 }
 
+@interface NSView (NSWindowLayout)
++ (NSUInteger) _layoutGeneration;
+@end
+
+static const char NSWindowLaidOutGenerationKey;
+
 @implementation NSWindow
 
 @synthesize identifier = _identifier;
@@ -2242,6 +2248,16 @@ static NSInteger NSWindowIndexForEdge(NSRectEdge edge) {
     }
 
     @autoreleasepool {
+        NSNumber *laidOut =
+                objc_getAssociatedObject(self, &NSWindowLaidOutGenerationKey);
+        if ([laidOut unsignedIntegerValue] != [NSView _layoutGeneration]) {
+            [_backgroundView layoutSubtreeIfNeeded];
+            objc_setAssociatedObject(
+                    self, &NSWindowLaidOutGenerationKey,
+                    [NSNumber numberWithUnsignedInteger: [NSView
+                                                                 _layoutGeneration]],
+                    OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
         if ([NSGraphicsContext quartzDebuggingIsEnabled]) {
             // Show all the views getting redrawn.
             [NSGraphicsContext setQuartzDebugMode: YES];

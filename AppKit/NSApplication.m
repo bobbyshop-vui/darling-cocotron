@@ -962,6 +962,8 @@ static id NSApplicationSupplementalTarget(id responder, SEL action, id sender) {
 
 - _searchForAction: (SEL) action responder: target sender: sender {
     // Search a responder chain
+    if (action == NULL)
+        return nil;
 
     while (target != nil) {
 
@@ -1037,6 +1039,9 @@ static id NSApplicationSupplementalTarget(id responder, SEL action, id sender) {
 }
 
 - targetForAction: (SEL) action to: target from: sender {
+    // Nothing handles no action.
+    if (action == NULL)
+        return nil;
     if (target == nil) {
         target = [self _searchForAction: action
                                  window: [self keyWindow]

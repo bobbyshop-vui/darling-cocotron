@@ -1,6 +1,10 @@
 #import <AppKit/NSViewBackingLayer.h>
 #import <AppKit/NSView.h>
 
+@interface NSView (LayerLayout)
+- (void) _layerNeedsLayout;
+@end
+
 @interface CALayer (HostView)
 - (void) _layerDidChange;
 - (void) _sublayerDidChange;
@@ -32,6 +36,11 @@
 - (void) _layerDidChange {
     if (_owningView == nil)
         [super _layerDidChange];
+}
+
+- (void) setNeedsLayout {
+    [super setNeedsLayout];
+    [(id) _owningView _layerNeedsLayout];
 }
 
 - (void) _sublayerDidChange {
