@@ -1178,12 +1178,57 @@ static void drawRoundedBezel(CGContextRef context, CGRect frame) {
     }
 }
 
+static NSSize scaledImageSizeInFrameSize(NSSize imageSize, NSSize frameSize,
+                                         NSImageScaling scaling)
+{
+
+    switch (scaling) {
+    case NSImageScaleProportionallyDown: {
+        CGFloat xscale = frameSize.width / imageSize.width;
+        CGFloat yscale = frameSize.height / imageSize.height;
+        CGFloat scale = MIN(1.0, MIN(xscale, yscale));
+
+        imageSize.width *= scale;
+        imageSize.height *= scale;
+
+        return imageSize;
+    }
+
+    case NSImageScaleAxesIndependently:
+        return frameSize;
+
+    case NSImageScaleProportionallyUpOrDown: {
+        CGFloat xscale = frameSize.width / imageSize.width;
+        CGFloat yscale = frameSize.height / imageSize.height;
+        CGFloat scale = MIN(xscale, yscale);
+
+        imageSize.width *= scale;
+        imageSize.height *= scale;
+
+        return imageSize;
+    }
+
+    default:
+    case NSImageScaleNone:
+        return imageSize;
+    }
+}
+
 - (void) drawImage: (NSImage *) image
          withFrame: (NSRect) rect
             inView: (NSView *) controlView
 {
     BOOL enabled = [self isEnabled] ? YES : ![self imageDimsWhenDisabled];
     BOOL mixed = ([self state] == NSMixedState) ? YES : NO;
+
+    // The image keeps its own size in the middle of a larger frame.
+    NSSize size = [[controlView graphicsStyle] sizeOfButtonImage: image
+                                                         enabled: enabled
+                                                           mixed: mixed];
+    size = scaledImageSizeInFrameSize(size, rect.size, [self imageScaling]);
+    rect.origin.x += floor((rect.size.width - size.width) / 2);
+    rect.origin.y += floor((rect.size.height - size.height) / 2);
+    rect.size = size;
 
     CGContextRef ctx = [[NSGraphicsContext currentContext] graphicsPort];
     CGContextSaveGState(ctx);
@@ -1229,42 +1274,6 @@ static void drawRoundedBezel(CGContextRef context, CGRect frame) {
 }
 
 // This function is duplicated in NSImageCell, consolidate
-static NSSize scaledImageSizeInFrameSize(NSSize imageSize, NSSize frameSize,
-                                         NSImageScaling scaling)
-{
-
-    switch (scaling) {
-    case NSImageScaleProportionallyDown: {
-        CGFloat xscale = frameSize.width / imageSize.width;
-        CGFloat yscale = frameSize.height / imageSize.height;
-        CGFloat scale = MIN(1.0, MIN(xscale, yscale));
-
-        imageSize.width *= scale;
-        imageSize.height *= scale;
-
-        return imageSize;
-    }
-
-    case NSImageScaleAxesIndependently:
-        return frameSize;
-
-    case NSImageScaleProportionallyUpOrDown: {
-        CGFloat xscale = frameSize.width / imageSize.width;
-        CGFloat yscale = frameSize.height / imageSize.height;
-        CGFloat scale = MIN(xscale, yscale);
-
-        imageSize.width *= scale;
-        imageSize.height *= scale;
-
-        return imageSize;
-    }
-
-    default:
-    case NSImageScaleNone:
-        return imageSize;
-    }
-}
-
 - (void) drawInteriorWithFrame: (NSRect) frame inView: (NSView *) controlView {
     /* This method gets the original button frame. We have to compensate for
        borders. There is some duplication of rect calculation which can be split

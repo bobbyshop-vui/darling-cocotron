@@ -1503,7 +1503,7 @@ static NSImage *NSImageCreateStandardTemplateImage(NSString *name) {
            operation: (NSCompositingOperation) operation
             fraction: (CGFloat) fraction
 {
-    NSSize size = [self size];
+    NSSize size = NSIsEmptyRect(source) ? [self size] : source.size;
 
     [self drawInRect: NSMakeRect(point.x, point.y, size.width, size.height)
              fromRect: source
@@ -1542,7 +1542,8 @@ static NSImage *NSImageCreateStandardTemplateImage(NSString *name) {
     if (cachedRep == nil) {
         // Looks like we need to create a cached rep for this image
         NSImageRep *uncached = any;
-        NSSize uncachedSize = [uncached size];
+        // (the source is a part of the image, whatever size the rep has)
+        NSSize uncachedSize = fullRect.size;
         BOOL useSourceRect = NSIsEmptyRect(source) ? NO : YES;
         NSSize cachedSize = useSourceRect ? source.size : uncachedSize;
 

@@ -89,11 +89,11 @@ static BOOL NSAssetCatalogSizeForPixels(NSUInteger width, NSUInteger height,
                                  width:(NSUInteger *)widthOut
                                 height:(NSUInteger *)heightOut
                                 flags:(uint32_t *)flagsOut;
-- (NSData *)_bitmapImageDataForName:(NSString *)name
-                               scale:(CGFloat)scale
-                               width:(NSUInteger *)widthOut
-                              height:(NSUInteger *)heightOut
-                               flags:(uint32_t *)flagsOut;
+- (NSArray *)_renditionsForAttributes:(NSDictionary *)attributes
+                                scale:(CGFloat)scale;
+- (NSBitmapImageRep *)_bitmapImageRepForRendition:(NSData *)rendition
+                                            scale:(CGFloat)scale
+                                            flags:(uint32_t *)flagsOut;
 - (NSBitmapImageRep *)_bitmapImageRepForName:(NSString *)name
                                        scale:(CGFloat)scale
                                        flags:(uint32_t *)flagsOut;
@@ -392,7 +392,16 @@ static BOOL NSAssetCatalogSizeForPixels(NSUInteger width, NSUInteger height,
 
 - (NSData *)_renditionForAttributes:(NSDictionary *)attributes
                               scale:(CGFloat)scale {
+    return [[self _renditionsForAttributes:attributes
+                                     scale:scale] firstObject];
+}
+
+// One name can stand for several sizes of an icon: the result holds every
+// rendition that fits the scale best.
+- (NSArray *)_renditionsForAttributes:(NSDictionary *)attributes
+                                scale:(CGFloat)scale {
     NSArray *keys = [_renditions allKeys];
+    NSMutableArray *exact = [NSMutableArray array];
     NSData *fallback = nil;
     NSData *otherAppearance = nil;
     uint32_t wantedScale = scale > 0.0 ? (uint32_t)(scale * 100.0 + 0.5) : 0;
@@ -462,9 +471,13 @@ static BOOL NSAssetCatalogSizeForPixels(NSUInteger width, NSUInteger height,
         if (fallback == nil)
             fallback = rendition;
         if (wantedScale == 0 || renditionScale == wantedScale)
-            return rendition;
+            [exact addObject:rendition];
     }
-    return fallback != nil ? fallback : otherAppearance;
+    if ([exact count] > 0)
+        return exact;
+    if (fallback == nil)
+        fallback = otherAppearance;
+    return fallback != nil ? [NSArray arrayWithObject:fallback] : nil;
 }
 
 - (NSData *)_renditionForTokenBytes:(const uint8_t *)bytes
@@ -561,9 +574,11 @@ static BOOL NSAssetCatalogSizeForPixels(NSUInteger width, NSUInteger height,
                 uint8_t *destination = [cropped mutableBytes];
                 NSUInteger sourceRowBytes = targetWidth * 4;
                 NSUInteger cropRowBytes = cropWidth * 4;
+                // (the place in the shared image counts from its bottom)
+                NSUInteger firstRow = targetHeight - cropY - cropHeight;
                 for (NSUInteger row = 0; row < cropHeight; row++) {
                     memcpy(destination + row * cropRowBytes,
-                           source + (cropY + row) * sourceRowBytes + cropX * 4,
+                           source + (firstRow + row) * sourceRowBytes + cropX * 4,
                            cropRowBytes);
                 }
                 if (widthOut != NULL)
@@ -823,15 +838,21 @@ static BOOL NSAssetCatalogSizeForPixels(NSUInteger width, NSUInteger height,
     return pixels;
 }
 
-- (NSData *)_bitmapImageDataForName:(NSString *)name
-                              scale:(CGFloat)scale
-                              width:(NSUInteger *)widthOut
-                             height:(NSUInteger *)heightOut
-                              flags:(uint32_t *)flagsOut {
+- (NSBitmapImageRep *)_bitmapImageRepForName:(NSString *)name
+                                       scale:(CGFloat)scale
+                                       flags:(uint32_t *)flagsOut {
     NSDictionary *attributes = [_facets objectForKey:name];
     if (attributes == nil)
         return nil;
-    NSData *rendition = [self _renditionForAttributes:attributes scale:scale];
+    return [self _bitmapImageRepForRendition:[self _renditionForAttributes:attributes
+                                                                     scale:scale]
+                                       scale:scale
+                                       flags:flagsOut];
+}
+
+- (NSBitmapImageRep *)_bitmapImageRepForRendition:(NSData *)rendition
+                                            scale:(CGFloat)scale
+                                            flags:(uint32_t *)flagsOut {
     if (rendition == nil)
         return nil;
     NSUInteger width = 0, height = 0;
@@ -841,27 +862,6 @@ static BOOL NSAssetCatalogSizeForPixels(NSUInteger width, NSUInteger height,
                                                 width:&width
                                                height:&height
                                                 flags:&flags];
-    if (pixels == nil)
-        return nil;
-    if (widthOut != NULL)
-        *widthOut = width;
-    if (heightOut != NULL)
-        *heightOut = height;
-    if (flagsOut != NULL)
-        *flagsOut = flags;
-    return pixels;
-}
-
-- (NSBitmapImageRep *)_bitmapImageRepForName:(NSString *)name
-                                       scale:(CGFloat)scale
-                                       flags:(uint32_t *)flagsOut {
-    NSUInteger width = 0, height = 0;
-    uint32_t flags = 0;
-    NSData *pixels = [self _bitmapImageDataForName:name
-                                             scale:scale
-                                             width:&width
-                                            height:&height
-                                             flags:&flags];
     if (pixels == nil || width > INT_MAX || height > INT_MAX || width > INT_MAX / 4)
         return nil;
 
@@ -903,22 +903,48 @@ static BOOL NSAssetCatalogSizeForPixels(NSUInteger width, NSUInteger height,
 - (NSImage *)imageNamed:(NSString *)name {
     if (name == nil)
         return nil;
+    NSDictionary *attributes = [_facets objectForKey:name];
+    if (attributes == nil)
+        return nil;
     NSImage *image = nil;
     uint32_t imageFlags = 0;
     CGFloat scales[] = {1.0, 2.0};
     for (NSUInteger index = 0; index < sizeof(scales) / sizeof(scales[0]); index++) {
-        uint32_t renditionFlags = 0;
-        NSBitmapImageRep *rep = [self _bitmapImageRepForName:name
-                                                       scale:scales[index]
-                                                       flags:&renditionFlags];
-        if (rep == nil)
-            continue;
-        if (image == nil) {
-            image = [[NSImage alloc] initWithSize:[rep size]];
-            imageFlags = renditionFlags;
+        NSArray *renditions = [self _renditionsForAttributes:attributes
+                                                       scale:scales[index]];
+        // Icons come in many sizes, smallest first here. The large ones take
+        // long to decode, and there is always a smaller one to draw instead.
+        BOOL isIcon = [renditions count] > 1;
+        if (isIcon && image != nil)
+            break;
+        renditions = [renditions sortedArrayUsingComparator:
+                ^NSComparisonResult(id first, id second) {
+                    uint32_t a = NSAssetCatalogReadLE32((const uint8_t *)[first bytes] + 12);
+                    uint32_t b = NSAssetCatalogReadLE32((const uint8_t *)[second bytes] + 12);
+                    return a < b ? NSOrderedAscending
+                                 : (a > b ? NSOrderedDescending : NSOrderedSame);
+                }];
+        uint32_t previousWidth = 0;
+        for (NSData *rendition in renditions) {
+            uint32_t width = NSAssetCatalogReadLE32((const uint8_t *)[rendition bytes] + 12);
+            if (isIcon && (width == previousWidth || (width > 256 && image != nil)))
+                continue;
+            uint32_t renditionFlags = 0;
+            NSBitmapImageRep *rep = [self _bitmapImageRepForRendition:rendition
+                                                                scale:scales[index]
+                                                                flags:&renditionFlags];
+            if (rep == nil)
+                continue;
+            previousWidth = width;
+            if (image == nil) {
+                image = [[NSImage alloc] initWithSize:[rep size]];
+                imageFlags = renditionFlags;
+            } else if (isIcon && [rep size].width == 32) {
+                [image setSize:[rep size]];
+            }
+            [image addRepresentation:rep];
+            [rep release];
         }
-        [image addRepresentation:rep];
-        [rep release];
     }
 
     if (image == nil)
