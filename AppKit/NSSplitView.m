@@ -789,92 +789,49 @@ static CGFloat constrainTo(CGFloat value, CGFloat min, CGFloat max) {
                             ofSubviewAt: index];
     }
 
-    // OK we're ready to figure out where the divider can be positioned
+    // The divider goes no further than the limits, and a view collapses when the
+    // divider is dragged past the middle of the room it needs.
+    BOOL vertical = [self isVertical];
+    CGFloat start0 = vertical ? NSMinX(frame0) : NSMinY(frame0);
+    CGFloat end1 = vertical ? NSMaxX(frame1) : NSMaxY(frame1);
+    CGFloat thickness = [self dividerThickness];
     NSRect resize0 = frame0;
     NSRect resize1 = frame1;
-
     BOOL subviewsWereCollapsedOrExpanded = NO;
-    BOOL checkWithDelegateAboutCollapsingViews = [_delegate
-            respondsToSelector: @selector(splitView:canCollapseSubview:)];
-    if ([self isVertical]) {
 
-        CGFloat lastPosition = NSMaxX(resize0);
-
-        CGFloat delta = floor(position - lastPosition);
-
-        resize0.size.width += delta;
-
-        resize1.size.width -= delta;
-
-        if (checkWithDelegateAboutCollapsingViews) {
-            if (position < minPosition) {
-                if ([_delegate splitView: self canCollapseSubview: subview0]) {
-                    [subview0 setHidden: YES];
-                    subviewsWereCollapsedOrExpanded = YES;
-                }
-            } else if (position > maxPosition) {
-                if ([_delegate splitView: self canCollapseSubview: subview1]) {
-                    [subview1 setHidden: YES];
-                    subviewsWereCollapsedOrExpanded = YES;
-                }
-            }
-        }
-
-        // But make sure collapsed views can reappear
-        if (position > minPosition && [subview0 isHidden]) {
-            [subview0 setHidden: NO];
+    if ([_delegate respondsToSelector: @selector(splitView:
+                                               canCollapseSubview:)]) {
+        if (subview0Expanded && position < (start0 + minPosition) / 2 &&
+            minPosition > start0 &&
+            [_delegate splitView: self canCollapseSubview: subview0]) {
+            [subview0 setHidden: YES];
             subviewsWereCollapsedOrExpanded = YES;
-        } else if (position < maxPosition && [subview1 isHidden]) {
-            [subview1 setHidden: NO];
+        } else if (subview1Expanded && position > (end1 + maxPosition) / 2 &&
+                   maxPosition < end1 &&
+                   [_delegate splitView: self canCollapseSubview: subview1]) {
+            [subview1 setHidden: YES];
             subviewsWereCollapsedOrExpanded = YES;
         }
+    }
+    // But make sure collapsed views can reappear
+    if (!subview0Expanded && position > minPosition) {
+        [subview0 setHidden: NO];
+        subviewsWereCollapsedOrExpanded = YES;
+    } else if (!subview1Expanded && position < maxPosition) {
+        [subview1 setHidden: NO];
+        subviewsWereCollapsedOrExpanded = YES;
+    }
 
-        // Figure out the adjusted widths
-        resize0.size.width =
-                constrainTo(NSWidth(resize0), minPosition, maxPosition);
-        resize1.size.width =
-                constrainTo(NSWidth(resize1), minPosition, maxPosition);
-        resize1.origin.x =
-                (NSMinX(frame1) + NSWidth(frame1)) - NSWidth(resize1);
+    position = floor(MAX(MIN(position, MIN(maxPosition, end1 - thickness)),
+                         minPosition));
+    if (vertical) {
+        resize0.size.width = position - start0;
+        resize1.origin.x = position + thickness;
+        resize1.size.width = MAX(end1 - resize1.origin.x, 0);
     } else {
-
-        CGFloat lastPosition = NSMaxY(resize0);
-        CGFloat delta = floor(position - lastPosition);
-
-        resize0.size.height += delta;
-
-        resize1.size.height -= delta;
-
-        if (checkWithDelegateAboutCollapsingViews) {
-            if (position < minPosition) {
-                if ([_delegate splitView: self canCollapseSubview: subview0]) {
-                    [subview0 setHidden: YES];
-                    subviewsWereCollapsedOrExpanded = YES;
-                }
-            } else if (position > maxPosition) {
-                if ([_delegate splitView: self canCollapseSubview: subview1]) {
-                    [subview1 setHidden: YES];
-                    subviewsWereCollapsedOrExpanded = YES;
-                }
-            }
-        }
-
-        // But make sure collapsed views can reappear
-        if (position > minPosition && [subview0 isHidden]) {
-            [subview0 setHidden: NO];
-            subviewsWereCollapsedOrExpanded = YES;
-        } else if (position < maxPosition && [subview1 isHidden]) {
-            [subview1 setHidden: NO];
-            subviewsWereCollapsedOrExpanded = YES;
-        }
-
-        // Figure out the adjusted heights
-        resize0.size.height =
-                constrainTo(NSHeight(resize0), minPosition, maxPosition);
-        resize1.size.height =
-                constrainTo(NSHeight(resize1), minPosition, maxPosition);
-        resize1.origin.y =
-                (NSMinY(frame1) + NSHeight(frame1)) - NSHeight(resize1);
+        resize0.size.height = position - start0;
+        resize1.origin.y = position + thickness;
+        resize1.size.height = MAX(end1 - resize1.origin.y, 0);
     }
 
     if (subviewsWereCollapsedOrExpanded) {

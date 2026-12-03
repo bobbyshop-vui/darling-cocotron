@@ -1233,7 +1233,16 @@ static inline void buildTransformsIfNeeded(NSView *self) {
     return NSMakeRect(minx, miny, maxx - minx, maxy - miny);
 }
 
+// Subclasses follow changes by overriding the setters of the origin and the
+// size, so this goes through them.
 - (void) setFrame: (NSRect) frame {
+    if (!NSEqualPoints(_frame.origin, frame.origin))
+        [self setFrameOrigin: frame.origin];
+    if (!NSEqualSizes(_frame.size, frame.size))
+        [self setFrameSize: frame.size];
+}
+
+- (void) _setFrame: (NSRect) frame {
     // Cocoa does not post the notification if the frames are equal
     // Possible that resizeSubviewsWithOldSize is not called if the sizes are
     // equal
@@ -1288,14 +1297,14 @@ static inline void buildTransformsIfNeeded(NSView *self) {
     NSRect frame = _frame;
 
     frame.size = size;
-    [self setFrame: frame];
+    [self _setFrame: frame];
 }
 
 - (void) setFrameOrigin: (NSPoint) origin {
-    NSRect frame = [self frame];
+    NSRect frame = _frame;
 
     frame.origin = origin;
-    [self setFrame: frame];
+    [self _setFrame: frame];
 }
 
 - (void) setFrameRotation: (CGFloat) angle {
