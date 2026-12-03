@@ -675,6 +675,34 @@ static NSData *makeWindowIcon() {
     XSetWMName(_display, _window, &prop);
 }
 
+// Compositors read the opacity of a whole window from this property.
+- (void) setAlphaValue: (CGFloat) value {
+    Atom opacity = XInternAtom(_display, "_NET_WM_WINDOW_OPACITY", False);
+
+    if (value >= 1) {
+        XDeleteProperty(_display, _window, opacity);
+    } else {
+        unsigned long cardinal =
+                (unsigned long) (MAX(value, 0) * (double) 0xffffffff);
+        XChangeProperty(_display, _window, opacity, XA_CARDINAL, 32,
+                        PropModeReplace, (unsigned char *) &cardinal, 1);
+    }
+    XFlush(_display);
+}
+
+- (void) flashWindow {
+    XWMHints *hints = XGetWMHints(_display, _window);
+
+    if (hints == NULL)
+        hints = XAllocWMHints();
+    if (hints == NULL)
+        return;
+    hints->flags |= XUrgencyHint;
+    XSetWMHints(_display, _window, hints);
+    XFree(hints);
+    XFlush(_display);
+}
+
 - (void) setFrame: (O2Rect) frame {
     frame = [self transformFrame: frame];
     XMoveResizeWindow(_display, _window, frame.origin.x, frame.origin.y,
