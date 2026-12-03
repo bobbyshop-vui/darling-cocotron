@@ -63,6 +63,10 @@ typedef NS_ENUM(NSInteger, NSPopoverBehavior) {
 
 @implementation NSPopover
 
+- (void) setPositioningOptions: (NSUInteger) options {
+    // Which edge stays put when the popover is resized; it is placed anew.
+}
+
 - (instancetype) init {
     self = [super init];
     if (self) {

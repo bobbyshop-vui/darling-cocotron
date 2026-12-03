@@ -450,7 +450,9 @@ set(AppKit_sources
 	NSPopoverTouchBarItem.m
 	NSSpaceTouchBarItem.m
 	NSStackView.m
+	NSCoreTypesetter.m
 	NSTableCellView.m
+	NSTableView+ViewBased.m
 	NSTableRowView.m
 	NSTouchBar.m
 	NSTreeNode.m

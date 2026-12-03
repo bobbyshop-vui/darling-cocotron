@@ -237,21 +237,6 @@ DARLING_APPKIT_STUB_BODIES(NSPathControlItem)
 DARLING_APPKIT_STUB_BODIES(NSToolTipPanel)
 @end
 
-/* TextKit 2 typesetter (originally from UIFoundation). */
-@interface NSCoreTypesetter : NSObject
-@end
-
-@implementation NSCoreTypesetter
-DARLING_APPKIT_STUB_BODIES(NSCoreTypesetter)
-@end
-
-/* A single laid-out line of text produced by NSCoreTypesetter. */
-@interface NSTextLineFragment : NSObject
-@end
-
-@implementation NSTextLineFragment
-DARLING_APPKIT_STUB_BODIES(NSTextLineFragment)
-@end
 /*
  * Constants that Xcode 10 binds non-lazily out of AppKit.  Note that
  * NSSliderAccessoryWidthWide is a CGFloat on real macOS, not an NSString, so it

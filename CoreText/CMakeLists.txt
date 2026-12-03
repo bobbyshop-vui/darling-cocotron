@@ -27,6 +27,7 @@ set(CoreText_sources
 	CTRun.m
 	KTFont.m
 	KTFont_FT.m
+	KTLine.m
 	constants.c
 	XcodeLazySymbols.m
 	stubs.c

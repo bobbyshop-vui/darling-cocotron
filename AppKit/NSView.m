@@ -51,7 +51,12 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <CoreGraphics/CGWindow.h>
 #import <Foundation/NSKeyedArchiver.h>
 #import <Onyx2D/O2Context.h>
+#import <AppKit/NSAttributedString.h>
+#import <AppKit/NSFont.h>
+#import <AppKit/NSParagraphStyle.h>
+#import <AppKit/NSStringDrawing.h>
 #import <QuartzCore/CALayerContext.h>
+#import <QuartzCore/CATextLayer.h>
 #import <QuartzCore/CATransaction.h>
 #import <AppKit/NSLayoutConstraint.h>
 #import <AppKit/NSGestureRecognizer.h>
@@ -105,6 +110,10 @@ const NSViewFullScreenModeOptionKey NSFullScreenModeApplicationPresentationOptio
 - (CGAffineTransform) transformToWindow;
 - (CGAffineTransform) transformToLayer;
 - (void) _trackingAreasChanged;
+@end
+
+@interface CALayer (HostView)
+- (void) _setHostView: (id) view;
 @end
 
 @implementation NSView
@@ -556,6 +565,7 @@ typedef struct __VFlags {
     }
     if ([_layer isKindOfClass: [NSViewBackingLayer class]])
         [(NSViewBackingLayer *) _layer _setOwningView: nil];
+    [self _disownLayer];
     [_layer release];
 
     [_layerContext invalidate];
@@ -2111,6 +2121,61 @@ static void NSViewDrawLayerContents(CGContextRef ctx, id contents, CGRect rect) 
         CGContextDrawImage(ctx, rect, (CGImageRef) contents);
 }
 
+// The layers are painted from top to bottom of the image, whichever way y goes.
+static void NSViewDrawLayerImage(CGContextRef ctx, id contents, CGRect rect,
+                                 BOOL flipped)
+{
+    if (contents == nil)
+        return;
+    if (!flipped || [contents isKindOfClass: [NSImage class]]) {
+        NSViewDrawLayerContents(ctx, contents, rect);
+        return;
+    }
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx, 0, CGRectGetMinY(rect) + CGRectGetMaxY(rect));
+    CGContextScaleCTM(ctx, 1, -1);
+    NSViewDrawLayerContents(ctx, contents, rect);
+    CGContextRestoreGState(ctx);
+}
+
+static void NSViewDrawTextLayer(CATextLayer *layer, CGRect bounds) {
+    id string = [layer string];
+
+    if ([string isKindOfClass: [NSString class]]) {
+        id font = (id) [layer font];
+        NSFont *nsFont = nil;
+        if ([font isKindOfClass: [NSFont class]])
+            nsFont = [NSFont fontWithName: [font fontName]
+                                     size: [layer fontSize]];
+        else if ([font isKindOfClass: [NSString class]])
+            nsFont = [NSFont fontWithName: font size: [layer fontSize]];
+        if (nsFont == nil)
+            nsFont = [NSFont systemFontOfSize: [layer fontSize]];
+        NSMutableParagraphStyle *style =
+                [[[NSMutableParagraphStyle alloc] init] autorelease];
+        if ([[layer alignmentMode] isEqual: kCAAlignmentCenter])
+            [style setAlignment: NSCenterTextAlignment];
+        else if ([[layer alignmentMode] isEqual: kCAAlignmentRight])
+            [style setAlignment: NSRightTextAlignment];
+        NSColor *color = [layer foregroundColor] != NULL
+                                 ? [NSColor colorWithCGColor:
+                                                    [layer foregroundColor]]
+                                 : [NSColor whiteColor];
+        string = [[[NSAttributedString alloc]
+                initWithString: string
+                    attributes: [NSDictionary
+                                        dictionaryWithObjectsAndKeys:
+                                                nsFont, NSFontAttributeName,
+                                                color,
+                                                NSForegroundColorAttributeName,
+                                                style,
+                                                NSParagraphStyleAttributeName,
+                                                nil]] autorelease];
+    }
+    if ([string isKindOfClass: [NSAttributedString class]])
+        [(NSAttributedString *) string drawInRect: NSRectFromCGRect(bounds)];
+}
+
 static void NSViewFillLayerBackground(CGContextRef ctx, CALayer *layer, CGRect bounds) {
     if (layer == nil)
         return;
@@ -2146,7 +2211,7 @@ static void NSViewStrokeLayerBorder(CGContextRef ctx, CALayer *layer, CGRect bou
 
 // Sublayers that code added to a view's layer directly (not the layers of
 // subviews, which their views draw).
-static void NSViewDrawForeignSublayers(CALayer *layer, CGContextRef ctx, NSArray *subviews) {
+static void NSViewDrawForeignSublayers(CALayer *layer, CGContextRef ctx, NSArray *subviews, BOOL flipped) {
     for (CALayer *sublayer in [layer sublayers]) {
         BOOL ownedBySubview = NO;
 
@@ -2164,18 +2229,53 @@ static void NSViewDrawForeignSublayers(CALayer *layer, CGContextRef ctx, NSArray
         if ([sublayer opacity] <= 0 || [sublayer isHidden])
             continue;
 
+        // Core Animation lays out and displays the layers before it shows them.
+        [sublayer layoutIfNeeded];
+        [sublayer displayIfNeeded];
+
         CGRect frame = [sublayer frame];
-        CGRect bounds = CGRectMake(0, 0, frame.size.width, frame.size.height);
+        CGRect bounds = [sublayer bounds];
 
         CGContextSaveGState(ctx);
-        CGContextTranslateCTM(ctx, frame.origin.x, frame.origin.y);
+        CGContextTranslateCTM(ctx, frame.origin.x - bounds.origin.x,
+                              frame.origin.y - bounds.origin.y);
+        if ([sublayer masksToBounds])
+            CGContextClipToRect(ctx, bounds);
         NSViewFillLayerBackground(ctx, sublayer, bounds);
-        NSViewDrawLayerContents(ctx, [sublayer contents], bounds);
+        NSViewDrawLayerImage(ctx, [sublayer contents], bounds,
+                             flipped != [sublayer isGeometryFlipped]);
+        if ([sublayer isKindOfClass: [CATextLayer class]])
+            NSViewDrawTextLayer((CATextLayer *) sublayer, bounds);
         [sublayer drawInContext: ctx];
-        NSViewDrawForeignSublayers(sublayer, ctx, nil);
+        if ([sublayer isGeometryFlipped]) {
+            CGContextTranslateCTM(ctx, 0,
+                                  CGRectGetMinY(bounds) + CGRectGetMaxY(bounds));
+            CGContextScaleCTM(ctx, 1, -1);
+        }
+        NSViewDrawForeignSublayers(sublayer, ctx, nil,
+                                   flipped != [sublayer isGeometryFlipped]);
         NSViewStrokeLayerBorder(ctx, sublayer, bounds);
         CGContextRestoreGState(ctx);
     }
+}
+
+static BOOL NSViewPaintingLayers = NO;
+
+// A layer below this view's own changed.
+- (void) _hostedLayersDidChange {
+    if (!NSViewPaintingLayers)
+        [self setNeedsDisplay: YES];
+}
+
+// Backing layers know their view; others are told here.
+- (void) _adoptLayer {
+    if (_layer != nil && ![_layer isKindOfClass: [NSViewBackingLayer class]])
+        [_layer _setHostView: self];
+}
+
+- (void) _disownLayer {
+    if (_layer != nil && ![_layer isKindOfClass: [NSViewBackingLayer class]])
+        [_layer _setHostView: nil];
 }
 
 - (BOOL) _drawsLayerIntoWindow {
@@ -2216,14 +2316,22 @@ static void NSViewDrawForeignSublayers(CALayer *layer, CGContextRef ctx, NSArray
             NSViewAddRoundedRect(ctx, bounds, radius);
             CGContextClip(ctx);
         }
-        NSViewDrawLayerContents(ctx, [_layer contents], bounds);
+        NSViewDrawLayerImage(ctx, [_layer contents], bounds, [self isFlipped]);
         CGContextRestoreGState(ctx);
     }
 
     if (!updatesLayer)
         [self drawRect: rect];
 
-    NSViewDrawForeignSublayers(_layer, ctx, _subviews);
+    // Laying out and displaying the layers must not ask for another redraw.
+    BOOL wasPainting = NSViewPaintingLayers;
+    NSViewPaintingLayers = YES;
+    if ([_layer isKindOfClass: [NSViewBackingLayer class]])
+        [(NSViewBackingLayer *) _layer _setUpdatingFromView: YES];
+    NSViewDrawForeignSublayers(_layer, ctx, _subviews, [self isFlipped]);
+    if ([_layer isKindOfClass: [NSViewBackingLayer class]])
+        [(NSViewBackingLayer *) _layer _setUpdatingFromView: NO];
+    NSViewPaintingLayers = wasPainting;
     NSViewStrokeLayerBorder(ctx, _layer, bounds);
 }
 
@@ -2274,6 +2382,7 @@ static void NSViewDrawForeignSublayers(CALayer *layer, CGContextRef ctx, NSArray
         _layer = [[self makeBackingLayer] retain];
         if ([_layer isKindOfClass: [NSViewBackingLayer class]])
             [(NSViewBackingLayer *) _layer _setOwningView: self];
+        [self _adoptLayer];
         configureLayerGeometry(self);
     }
 
@@ -2305,6 +2414,7 @@ static void NSViewDrawForeignSublayers(CALayer *layer, CGContextRef ctx, NSArray
                    (_removeLayerFromSuperlayer)];
 
         value = [value retain];
+        [self _disownLayer];
 
         if (_layer == nil) {
             if (value != nil) {
@@ -2321,6 +2431,7 @@ static void NSViewDrawForeignSublayers(CALayer *layer, CGContextRef ctx, NSArray
             _layer = value;
         }
 
+        [self _adoptLayer];
         [_subviews
                 makeObjectsPerformSelector: @selector(_addLayerToSuperlayer)];
     }

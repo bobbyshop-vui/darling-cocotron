@@ -582,6 +582,8 @@ static NSDictionary *modeInfoToDictionary(const XRRModeInfo *mi, int depth) {
         return [NSColor blueColor];
     if ([colorName isEqual: @"controlBackgroundColor"])
         return [NSColor whiteColor];
+    if ([colorName isEqual: @"_sourceListBackgroundColor"])
+        return [NSColor colorWithCalibratedWhite: 0.965 alpha: 1.0];
     if ([colorName isEqual: @"controlLightHighlightColor"])
         return [NSColor lightGrayColor];
     if ([colorName isEqual: @"headerColor"])

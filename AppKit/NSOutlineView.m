@@ -17,6 +17,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
+#import "NSTableView+ViewBased.h"
 #import <AppKit/NSButtonCell.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphicsContextFunctions.h>
@@ -486,6 +487,12 @@ static inline id childOfItemAtIndex(NSOutlineView *self, id item,
 }
 
 - (void) reloadItem: (id) item reloadChildren: (BOOL) reloadChildren {
+    if (reloadChildren || item == nil)
+        [self _removeAllRowViews];
+    else if ([self _rowOfRowViewItem: item] >= 0)
+        [self _removeRowViewsAtIndexes:
+                        [NSIndexSet indexSetWithIndex:
+                                            [self _rowOfRowViewItem: item]]];
     [self _resetMapTables];
     [self invalidateRowCache];
     [self noteNumberOfRowsChanged];
@@ -846,6 +853,11 @@ static void loadItemIntoMapTables(NSOutlineView *self, id item,
 - (NSRect) frameOfCellAtColumn: (NSInteger) column row: (NSInteger) row {
     NSTableColumn *tableColumn = [_tableColumns objectAtIndex: column];
 
+    if (tableColumn == _outlineTableColumn && [self _isViewBased])
+        return [self _adjustedFrameOfCellAtColumn: column
+                                              row: row
+                                      objectValue: nil];
+
     if (tableColumn == _outlineTableColumn) {
         id objectValue =
                 [self _objectValueForTableColumn: tableColumn
@@ -970,6 +982,10 @@ static void loadItemIntoMapTables(NSOutlineView *self, id item,
         [NSException raise: NSInvalidArgumentException
                     format: @"invalid row in drawRow:clipRect:"];
 
+    // The row and cell views draw themselves.
+    if ([self _isViewBased])
+        return;
+
     for (; drawThisColumn < NSMaxRange(visibleColumns); drawThisColumn++) {
 
         if (row == _editedRow && drawThisColumn == _editedColumn &&
@@ -1024,6 +1040,88 @@ static void loadItemIntoMapTables(NSOutlineView *self, id item,
             }
         }
     }
+}
+
+- (BOOL) _isViewBased {
+    return [_delegate respondsToSelector: @selector
+                      (outlineView:viewForTableColumn:item:)];
+}
+
+- (id) _rowViewItemAtRow: (NSInteger) row {
+    return row < [self numberOfRows] ? [self itemAtRow: row] : nil;
+}
+
+- (NSInteger) _rowOfRowViewItem: (id) item {
+    if ([self numberOfRows] == 0)
+        return -1;
+    NSInteger row = [self rowForItem: item];
+    return [self itemAtRow: row] == item ? row : -1;
+}
+
+- (NSView *) _delegateViewForTableColumn: (NSTableColumn *) column
+                                     row: (NSInteger) row
+{
+    return [_delegate outlineView: self
+               viewForTableColumn: column
+                             item: [self itemAtRow: row]];
+}
+
+- (NSTableRowView *) _delegateRowViewForRow: (NSInteger) row {
+    if ([_delegate respondsToSelector: @selector(outlineView:rowViewForItem:)])
+        return [_delegate outlineView: self
+                       rowViewForItem: [self itemAtRow: row]];
+    return nil;
+}
+
+- (BOOL) _delegateIsGroupRow: (NSInteger) row {
+    return [_delegate respondsToSelector: @selector(outlineView:isGroupItem:)] &&
+           [_delegate outlineView: self isGroupItem: [self itemAtRow: row]];
+}
+
+- (void) _delegateDidAddRowView: (NSTableRowView *) rowView
+                         forRow: (NSInteger) row
+{
+    if ([_delegate respondsToSelector: @selector(outlineView:
+                                               didAddRowView:forRow:)])
+        [_delegate outlineView: self didAddRowView: rowView forRow: row];
+}
+
+- (void) _delegateDidRemoveRowView: (NSTableRowView *) rowView
+                            forRow: (NSInteger) row
+{
+    if ([_delegate respondsToSelector: @selector(outlineView:
+                                               didRemoveRowView:forRow:)])
+        [_delegate outlineView: self didRemoveRowView: rowView forRow: row];
+}
+
+- (NSRect) _frameOfDisclosureMarkerAtRow: (NSInteger) row {
+    id item = [self itemAtRow: row];
+
+    if (item == nil || ![self isExpandable: item])
+        return NSZeroRect;
+    if ([_delegate respondsToSelector: @selector(outlineView:
+                                               shouldShowOutlineCellForItem:)] &&
+        ![_delegate outlineView: self shouldShowOutlineCellForItem: item])
+        return NSZeroRect;
+    return [self frameOfOutlineCellAtRow: row];
+}
+
+- (void) _drawDisclosureMarkerAtRow: (NSInteger) row
+                             inRect: (NSRect) rect
+                             ofView: (NSView *) view
+{
+    id item = [self itemAtRow: row];
+    if (item == nil)
+        return;
+    [_markerCell setState: isItemExpanded(self, item) ? NSOnState : NSOffState];
+    if ([_delegate respondsToSelector: @selector
+                   (outlineView:willDisplayOutlineCell:forTableColumn:item:)])
+        [_delegate outlineView: self
+                willDisplayOutlineCell: _markerCell
+                        forTableColumn: _outlineTableColumn
+                                  item: item];
+    [_markerCell setControlView: self];
+    [_markerCell drawWithFrame: rect inView: view];
 }
 
 // intercept mouse clicks destined for the "dead space" in the indented area or

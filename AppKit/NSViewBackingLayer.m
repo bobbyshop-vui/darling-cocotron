@@ -1,6 +1,11 @@
 #import <AppKit/NSViewBackingLayer.h>
 #import <AppKit/NSView.h>
 
+@interface CALayer (HostView)
+- (void) _layerDidChange;
+- (void) _sublayerDidChange;
+@end
+
 @implementation NSViewBackingLayer
 
 - (NSView *) _owningView {
@@ -20,6 +25,20 @@
 - (void) _invalidateOwningView {
     if (_owningView != nil && !_updatingFromView)
         [_owningView setNeedsDisplay: YES];
+}
+
+// Changes to this layer itself are dealt with below; layers added to it are
+// painted by the view.
+- (void) _layerDidChange {
+    if (_owningView == nil)
+        [super _layerDidChange];
+}
+
+- (void) _sublayerDidChange {
+    if (_owningView != nil)
+        [self _invalidateOwningView];
+    else
+        [super _sublayerDidChange];
 }
 
 - (CGFloat) cornerRadius {

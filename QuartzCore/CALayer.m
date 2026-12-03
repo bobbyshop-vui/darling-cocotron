@@ -38,7 +38,15 @@ NSString *const kCAContentsFormatGray8Uint = @"Gray8";
 // accessors from +resolveInstanceMethod: that keep the value in the layer's
 // _attributes dictionary and fall back to +defaultValueForKey:.
 
+static NSString *const CALayerHostViewKey = @"__darlingHostView";
+
+@interface NSObject (CALayerHostView)
+- (void) _hostedLayersDidChange;
+@end
+
 @interface CALayer (DynamicProperties)
+- (void) _layerDidChange;
+- (void) _sublayerDidChange;
 - (id) _dynamicValueForSelector: (SEL) selector;
 - (void) _setDynamicValue: (id) value forSelector: (SEL) selector;
 @end
@@ -367,6 +375,8 @@ static CGPoint CALayerPointFromRoot(CALayer *layer, CGPoint point) {
         [_attributes removeObjectForKey: key];
     if ([[self class] needsDisplayForKey: key])
         [self setNeedsDisplay];
+    else
+        [self _layerDidChange];
 }
 
 // Like Core Animation, a layer accepts any key-value coding key.
@@ -467,6 +477,7 @@ static CGPoint CALayerPointFromRoot(CALayer *layer, CGPoint point) {
                                 withObject: self];
     [_sublayers makeObjectsPerformSelector: @selector(_setContext:)
                                 withObject: _context];
+    [self _sublayerDidChange];
 }
 
 - (id<CALayerDelegate>) delegate {
@@ -489,7 +500,31 @@ static CGPoint CALayerPointFromRoot(CALayer *layer, CGPoint point) {
     return _position;
 }
 
+// A view paints the layers added below its own, so it has to know when one of
+// them changes: the change goes up to the layer that belongs to the view.
+- (void) _layerDidChange {
+    [_superlayer _sublayerDidChange];
+}
+
+- (void) _sublayerDidChange {
+    id view = [[_attributes objectForKey: CALayerHostViewKey]
+            nonretainedObjectValue];
+    if (view != nil)
+        [view _hostedLayersDidChange];
+    else
+        [_superlayer _sublayerDidChange];
+}
+
+- (void) _setHostView: (id) view {
+    if (view != nil)
+        [_attributes setObject: [NSValue valueWithNonretainedObject: view]
+                        forKey: CALayerHostViewKey];
+    else
+        [_attributes removeObjectForKey: CALayerHostViewKey];
+}
+
 - (void) setPosition: (CGPoint) value {
+    BOOL moved = !CGPointEqualToPoint(value, _position);
     CAAnimation *animation = [self animationForKey: @"position"];
 
     if (animation == nil && ![CATransaction disableActions]) {
@@ -500,6 +535,8 @@ static CGPoint CALayerPointFromRoot(CALayer *layer, CGPoint point) {
     }
 
     _position = value;
+    if (moved)
+        [self _layerDidChange];
 }
 
 - (CGRect) bounds {
@@ -525,6 +562,7 @@ static CGPoint CALayerPointFromRoot(CALayer *layer, CGPoint point) {
             [self setNeedsLayout];
         if ([self needsDisplayOnBoundsChange])
             [self setNeedsDisplay];
+        [self _layerDidChange];
     }
 }
 
@@ -587,6 +625,7 @@ static CGPoint CALayerPointFromRoot(CALayer *layer, CGPoint point) {
     value = [value retain];
     [_contents release];
     _contents = value;
+    [self _layerDidChange];
 }
 
 - (CATransform3D) transform {
@@ -802,6 +841,8 @@ static CGPoint CALayerPointFromRoot(CALayer *layer, CGPoint point) {
 static NSString *const CALayerNeedsLayoutKey = @"__darlingNeedsLayout";
 
 - (void) setNeedsLayout {
+    if (![self needsLayout])
+        [self _layerDidChange];
     [_attributes setObject: [NSNumber numberWithBool: YES]
                     forKey: CALayerNeedsLayoutKey];
 }
@@ -909,6 +950,10 @@ static NSString *const CALayerNeedsLayoutKey = @"__darlingNeedsLayout";
 }
 
 - (void) displayIfNeeded {
+    if (_needsDisplay) {
+        _needsDisplay = NO;
+        [self display];
+    }
 }
 
 - (void) drawInContext: (CGContextRef) context {
@@ -928,10 +973,12 @@ static NSString *const CALayerNeedsLayoutKey = @"__darlingNeedsLayout";
 
 - (void) setNeedsDisplay {
     _needsDisplay = YES;
+    [self _layerDidChange];
 }
 
 - (void) setNeedsDisplayInRect: (CGRect) rect {
     _needsDisplay = YES;
+    [self _layerDidChange];
 }
 
 - (void) addAnimation: (CAAnimation *) animation forKey: (NSString *) key {

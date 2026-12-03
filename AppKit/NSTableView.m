@@ -18,6 +18,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
+#import "NSTableView+ViewBased.h"
 #import <objc/runtime.h>
 #import "NSKeyValueBinding/NSKVOBinder.h"
 #import "NSKeyValueBinding/NSMultipleValueBinder.h"
@@ -1017,6 +1018,7 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
         [_headerView setNeedsDisplay: YES];
     }
 
+    [self _updateRowViewSelection];
     [self noteSelectionDidChange];
 }
 
@@ -1322,6 +1324,7 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
 }
 
 - (void) reloadData {
+    [self _removeAllRowViews];
     [self noteNumberOfRowsChanged];
     [self setNeedsDisplay: YES];
     [_headerView setNeedsDisplay: YES];
@@ -1376,6 +1379,9 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
 - (void) highlightSelectionInClipRect: (NSRect) rect {
     NSInteger row, column;
     NSInteger numberOfRows = [self numberOfRows];
+
+    if ([self _isViewBased])
+        return;
 
     for (column = 0; column < [_tableColumns count]; ++column)
         for (row = 0; row < numberOfRows; ++row)
@@ -1436,6 +1442,10 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
     if (row < 0 || row >= numberOfRows)
         [NSException raise: NSInvalidArgumentException
                     format: @"invalid row in drawRow:clipRect:"];
+
+    // The row and cell views draw themselves.
+    if ([self _isViewBased])
+        return;
 
     for (; drawThisColumn < NSMaxRange(visibleColumns); drawThisColumn++) {
 
@@ -1844,15 +1854,21 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
         return;
     }
 
+    BOOL viewBased = [self _isViewBased];
+    if (_clickedColumn < 0 && !viewBased)
+        return;
     NSTableColumn *clickedColumnObject =
-            [_tableColumns objectAtIndex: _clickedColumn];
+            _clickedColumn >= 0 ? [_tableColumns objectAtIndex: _clickedColumn]
+                                : nil;
 
-    if (![self delegateShouldSelectTableColumn: clickedColumnObject])
+    if (!viewBased &&
+        ![self delegateShouldSelectTableColumn: clickedColumnObject])
         return;
     if (![self delegateShouldSelectRow: _clickedRow])
         return;
 
-    NSCell *clickedCell = [clickedColumnObject dataCellForRow: _clickedRow];
+    NSCell *clickedCell =
+            viewBased ? nil : [clickedColumnObject dataCellForRow: _clickedRow];
 
     [clickedCell setControlView: self];
     if ([clickedCell isKindOfClass: [NSButtonCell class]]) {
@@ -2033,11 +2049,10 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
     } else if ([event clickCount] == 2) {
         // nb this logic was backwards previously
 
-        id binder = [[_tableColumns objectAtIndex: _clickedColumn]
-                _binderForBinding: @"value"
-                           create: NO];
+        id binder = [clickedColumnObject _binderForBinding: @"value"
+                                                    create: NO];
         BOOL interpretedAsEdit = NO;
-        if ([[_tableColumns objectAtIndex: _clickedColumn] isEditable]) {
+        if (!viewBased && [[_tableColumns objectAtIndex: _clickedColumn] isEditable]) {
             if ([self dataSourceCanSetObjectValue] ||
                 [binder allowsEditingForRow: _clickedRow]) {
                 if (_clickedColumn != -1 && _clickedRow != -1) {
@@ -2332,6 +2347,8 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
 - (void) _rowsChangedWithSelection: (NSIndexSet *) selection {
     if (![selection isEqualToIndexSet: _selectedRowIndexes])
         [self _setSelectedRowIndexes: selection];
+    if ([self _rowViewItemAtRow: 0] == nil)
+        [self _removeAllRowViews]; // the rows have moved
     if (_updateCount > 0)
         _updatesNeedReload = YES;
     else {
@@ -2407,6 +2424,11 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
 
 - (void) reloadDataForRowIndexes: (NSIndexSet *) rowIndexes
                     columnIndexes: (NSIndexSet *) columnIndexes {
+    if ([self _isViewBased]) {
+        [self _removeRowViewsAtIndexes: rowIndexes];
+        [self setNeedsDisplay: YES];
+        return;
+    }
     NSInteger numberOfColumns = [_tableColumns count];
     NSUInteger row = [rowIndexes firstIndex];
     while (row != NSNotFound) {
@@ -2558,6 +2580,9 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
 }
 
 - (NSInteger) rowForView: (NSView *) view {
+    NSInteger row = [self _rowOfRowViewContaining: view column: NULL];
+    if (row >= 0)
+        return row;
     // Cell based table: only the field editor of the cell being edited is a
     // subview that maps to a row.
     NSView *v = view;
@@ -2570,6 +2595,9 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
 }
 
 - (NSInteger) columnForView: (NSView *) view {
+    NSInteger column;
+    if ([self _rowOfRowViewContaining: view column: &column] >= 0)
+        return column;
     NSView *v = view;
     while (v != nil && v != self) {
         if (v == (NSView *) _currentEditor)
@@ -2581,6 +2609,10 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
 
 - (id) makeViewWithIdentifier: (NSUserInterfaceItemIdentifier) identifier
                         owner: (id) owner {
+    NSView *reusable = [self _reusableViewWithIdentifier: identifier];
+    if (reusable != nil)
+        return reusable;
+
     NSNib *nib = [_registeredNibs objectForKey: identifier];
     if (nib == nil)
         return nil;
@@ -2600,15 +2632,15 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
 
 - (NSTableRowView *) rowViewAtRow: (NSInteger) row
                    makeIfNecessary: (BOOL) makeIfNecessary {
-    // Cell based tables have no row views.
-    return nil;
+    return [self _rowViewAtRow: row makeIfNecessary: makeIfNecessary];
 }
 
 - (id) viewAtColumn: (NSInteger) column
                 row: (NSInteger) row
     makeIfNecessary: (BOOL) makeIfNecessary {
-    // Cell based tables have no cell views.
-    return nil;
+    return [self _cellViewAtColumn: column
+                               row: row
+                   makeIfNecessary: makeIfNecessary];
 }
 
 static const char NSTableViewDisallowsTypeSelectKey;
@@ -2626,7 +2658,7 @@ static const char NSTableViewDisallowsTypeSelectKey;
 
 - (void) enumerateAvailableRowViewsUsingBlock:
         (void (^)(NSTableRowView *rowView, NSInteger row)) handler {
-    // Cell based tables have no row views to enumerate.
+    [self _enumerateRowViewsUsingBlock: handler];
 }
 
 - (void) registerNib: (NSNib *) nib

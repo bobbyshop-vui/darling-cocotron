@@ -20,6 +20,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <CoreText/CTFont.h>
 #import <CoreText/CoreText.h>
 #import <CoreText/KTFont.h>
+#import "KTLine.h"
 
 const CFStringRef kCTFontCopyrightNameKey = CFSTR("CTFontCopyrightName");
 const CFStringRef kCTFontFamilyNameKey = CFSTR("CTFontFamilyName");
@@ -145,7 +146,7 @@ CFTypeRef CTFontCopyAttribute(CTFontRef font, CFStringRef attribute)
 }
 
 CGFloat CTFontGetSize(CTFontRef self) {
-    return [self pointSize];
+    return [KTFontFromFont((id) self) pointSize];
 }
 
 CGAffineTransform CTFontGetMatrix(CTFontRef font)
@@ -185,7 +186,7 @@ CFStringRef CTFontCopyFamilyName(CTFontRef font)
 }
 
 CFStringRef CTFontCopyFullName(CTFontRef self) {
-    return [self copyName];
+    return [KTFontFromFont((id) self) copyName];
 }
 
 CFStringRef CTFontCopyDisplayName(CTFontRef font)
@@ -226,15 +227,15 @@ CFArrayRef CTFontCopySupportedLanguages(CTFontRef font)
 }
 
 CGFloat CTFontGetAscent(CTFontRef self) {
-    return [self ascender];
+    return [KTFontFromFont((id) self) ascender];
 }
 
 CGFloat CTFontGetDescent(CTFontRef self) {
-    return [self descender];
+    return [KTFontFromFont((id) self) descender];
 }
 
 CGFloat CTFontGetLeading(CTFontRef self) {
-    return [self leading];
+    return [KTFontFromFont((id) self) leading];
 }
 
 unsigned int CTFontGetUnitsPerEm(CTFontRef font)
@@ -248,33 +249,33 @@ CFIndex CTFontGetGlyphCount(CTFontRef font) {
 }
 
 CGRect CTFontGetBoundingBox(CTFontRef self) {
-    return [self boundingRect];
+    return [KTFontFromFont((id) self) boundingRect];
 }
 
 CGFloat CTFontGetUnderlinePosition(CTFontRef self) {
-    return [self underlinePosition];
+    return [KTFontFromFont((id) self) underlinePosition];
 }
 
 CGFloat CTFontGetUnderlineThickness(CTFontRef self) {
-    return [self underlineThickness];
+    return [KTFontFromFont((id) self) underlineThickness];
 }
 
 CGFloat CTFontGetSlantAngle(CTFontRef self) {
-    return [self italicAngle];
+    return [KTFontFromFont((id) self) italicAngle];
 }
 
 CGFloat CTFontGetCapHeight(CTFontRef self) {
-    return [self capHeight];
+    return [KTFontFromFont((id) self) capHeight];
 }
 
 CGFloat CTFontGetXHeight(CTFontRef self) {
-    return [self xHeight];
+    return [KTFontFromFont((id) self) xHeight];
 }
 
 CGPathRef CTFontCreatePathForGlyph(CTFontRef self, CGGlyph glyph,
                                    CGAffineTransform *xform)
 {
-    return (CGPathRef) [self createPathForGlyph: glyph transform: xform];
+    return (CGPathRef) [KTFontFromFont((id) self) createPathForGlyph: glyph transform: xform];
 }
 
 CGGlyph CTFontGetGlyphWithName(CTFontRef font, CFStringRef glyphName)
@@ -295,14 +296,20 @@ double CTFontGetAdvancesForGlyphs(CTFontRef font, CTFontOrientation orientation,
                                 const CGGlyph *glyphs, CGSize *advances,
                                 CFIndex count)
 {
-    [font getAdvancements: advances forGlyphs: glyphs count: count];
+    CGSize *buffer = advances;
+    double sum = 0;
 
-    double sum;
-
-    for (int i = 0; i < count; i++) {
-        sum += advances[i].width;
-    }
-
+    if (count <= 0)
+        return 0;
+    if (buffer == NULL)
+        buffer = malloc(count * sizeof(CGSize));
+    [KTFontFromFont((id) font) getAdvancements: buffer
+                                     forGlyphs: glyphs
+                                         count: count];
+    for (CFIndex i = 0; i < count; i++)
+        sum += buffer[i].width;
+    if (buffer != advances)
+        free(buffer);
     return sum;
 }
 
@@ -347,15 +354,31 @@ CFArrayRef CTFontCopyFeatureSettings(CTFontRef font)
 bool CTFontGetGlyphsForCharacters(CTFontRef font, const UniChar *characters,
                                   CGGlyph *glyphs, CFIndex count)
 {
-    [font getGlyphs: glyphs forCharacters: characters length: count];
-    // FIXME: change getGlyphs: to return a BOOL
-    return YES;
+    bool all = true;
+
+    [KTFontFromFont((id) font) getGlyphs: glyphs
+                           forCharacters: characters
+                                  length: count];
+    for (CFIndex i = 0; i < count; i++)
+        if (glyphs[i] == 0)
+            all = false;
+    return all;
 }
 
 void CTFontDrawGlyphs(CTFontRef font, const CGGlyph *glyphs, const CGPoint *positions,
                       size_t count, CGContextRef context)
 {
-    printf("STUB %s\n", __PRETTY_FUNCTION__);
+    KTFont *ktFont = KTFontFromFont((id) font);
+
+    CGContextSaveGState(context);
+    CGContextSetFont(context, [ktFont _graphicsFont]);
+    CGContextSetFontSize(context, [ktFont pointSize]);
+    for (size_t i = 0; i < count; i++) {
+        CGSize advance = CGSizeZero;
+        CGContextSetTextPosition(context, positions[i].x, positions[i].y);
+        CGContextShowGlyphsWithAdvances(context, &glyphs[i], &advance, 1);
+    }
+    CGContextRestoreGState(context);
 }
 
 CFIndex CTFontGetLigatureCaretPositions(CTFontRef font, CGGlyph glyph, CGFloat *positions,
@@ -367,8 +390,9 @@ CFIndex CTFontGetLigatureCaretPositions(CTFontRef font, CGGlyph glyph, CGFloat *
 
 CGFontRef CTFontCopyGraphicsFont(CTFontRef font, CTFontDescriptorRef _Nullable *attributes)
 {
-    printf("STUB %s\n", __PRETTY_FUNCTION__);
-    return nil;
+    if (attributes != NULL)
+        *attributes = NULL;
+    return CGFontRetain([KTFontFromFont((id) font) _graphicsFont]);
 }
 
 CTFontRef

@@ -20,6 +20,7 @@
 #import <AppKit/NSTableRowView.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
+#import "NSTableView+ViewBased.h"
 #import <objc/runtime.h>
 
 @implementation NSTableRowView
@@ -46,9 +47,30 @@ static const char NSTableRowViewHighlightStyleKey;
     }
 }
 
+static const char NSTableRowViewCellViewsKey;
+
+- (void) _setCellViews: (NSArray *) views {
+    objc_setAssociatedObject(self, &NSTableRowViewCellViewsKey, views,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 - (id) viewAtColumn: (NSInteger) column {
-    // Darling's tables are cell based, so row views hold no cell views.
-    return nil;
+    NSArray *views = objc_getAssociatedObject(self, &NSTableRowViewCellViewsKey);
+    if (column < 0 || column >= (NSInteger) [views count])
+        return nil;
+    id view = [views objectAtIndex: column];
+    return view != [NSNull null] ? view : nil;
+}
+
+- (BOOL) isFlipped {
+    return YES;
+}
+
+- (void) drawRect: (NSRect) dirtyRect {
+    [self drawBackgroundInRect: dirtyRect];
+    if (_rowSelected && [self selectionHighlightStyle] !=
+                                NSTableViewSelectionHighlightStyleNone)
+        [self drawSelectionInRect: dirtyRect];
 }
 
 - (void) dealloc {
@@ -119,16 +141,15 @@ static const char NSTableRowViewHighlightStyleKey;
     return NSBackgroundStyleLight;
 }
 
-// One subview per column.
 - (NSInteger) numberOfColumns {
-    return [[self subviews] count];
+    return [objc_getAssociatedObject(self, &NSTableRowViewCellViewsKey) count];
 }
 
 - (void) drawSelectionInRect: (NSRect) dirtyRect {
     if (!_rowSelected)
         return;
     if (_rowEmphasized)
-        [[NSColor selectedControlColor] setFill];
+        [[NSColor alternateSelectedControlColor] setFill];
     else
         [[NSColor secondarySelectedControlColor] setFill];
     NSRectFill(NSIntersectionRect(dirtyRect, [self bounds]));

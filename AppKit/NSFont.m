@@ -983,6 +983,11 @@ static NSLock *_cacheLock = nil;
         rects[i] = [self boundingRectForGlyph: glyphs[i]];
 }
 
+// What CoreText uses when it is given an NSFont.
+- (CTFontRef) _platformCTFont {
+    return _ctFont;
+}
+
 - (NSUInteger) getGlyphs: (NSGlyph *) glyphs
            forCharacters: (unichar *) characters
                   length: (NSUInteger) length

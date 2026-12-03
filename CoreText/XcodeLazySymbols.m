@@ -4,18 +4,7 @@
 
 #import <Foundation/Foundation.h>
 
-typedef const struct __CTRunDelegate *CTRunDelegateRef;
-typedef void (*CTRunDelegateDeallocateCallback)(void *refCon);
-typedef CGFloat (*CTRunDelegateMetricCallback)(void *refCon);
-typedef struct {
-	CFIndex version;
-	CTRunDelegateDeallocateCallback dealloc;
-	CTRunDelegateMetricCallback getAscent;
-	CTRunDelegateMetricCallback getDescent;
-	CTRunDelegateMetricCallback getWidth;
-} CTRunDelegateCallbacks;
-
-enum { kCTRunDelegateCurrentVersion = 1 };
+#import "CTRunDelegateTypes.h"
 
 @interface DarlingLazyRunDelegate : NSObject {
 @private
@@ -34,6 +23,16 @@ enum { kCTRunDelegateCurrentVersion = 1 };
 		_refCon = refCon;
 	}
 	return self;
+}
+
+- (const CTRunDelegateCallbacks *)_runDelegateCallbacks
+{
+	return &_callbacks;
+}
+
+- (void *)_runDelegateRefCon
+{
+	return _refCon;
 }
 
 - (void)dealloc
@@ -77,37 +76,4 @@ CTRunDelegateRef CTRunDelegateCreate(const CTRunDelegateCallbacks *callbacks, vo
 	DarlingLazyRunDelegate *delegate = [[DarlingLazyRunDelegate alloc]
 											initWithCallbacks:callbacks refCon:refCon];
 	return (CTRunDelegateRef) delegate;
-}
-
-CTLineRef CTTypesetterCreateLineWithOffset(CTTypesetterRef typesetter,
-											   CFRange stringRange, double offset)
-{
-	(void) typesetter;
-	(void) stringRange;
-	(void) offset;
-	return NULL;
-}
-
-CTLineRef CTTypesetterCreateLine(CTTypesetterRef typesetter, CFRange stringRange)
-{
-	(void) typesetter;
-	(void) stringRange;
-	return NULL;
-}
-
-CTTypesetterRef CTTypesetterCreateWithAttributedString(CFAttributedStringRef string)
-{
-	(void) string;
-	return NULL;
-}
-
-CFIndex CTTypesetterSuggestLineBreakWithOffset(CTTypesetterRef typesetter,
-														 CFIndex startIndex,
-														 double width, double offset)
-{
-	(void) typesetter;
-	(void) startIndex;
-	(void) width;
-	(void) offset;
-	return 0;
 }

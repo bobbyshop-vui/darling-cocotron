@@ -26,10 +26,17 @@
  * Xcode 10 links against it unconditionally, and a missing class symbol is a hard
  * dlopen() failure (it's a non-lazy reference), so it has to exist here as well.
  */
-@interface NSImmediateActionGestureRecognizer : NSGestureRecognizer
+@interface NSImmediateActionGestureRecognizer : NSGestureRecognizer {
+    id _animationController;
+}
+@property(assign) id animationController;
 @end
 
 @implementation NSGestureRecognizer
+
+- (void) setRecognizesOnMouseDown: (BOOL) flag {
+    // The X11 backend recognizes clicks when the button goes up.
+}
 
 - (instancetype)initWithTarget:(id)target action:(SEL)action
 {
@@ -260,5 +267,7 @@
 
 @end
 
+// Force clicks never come from an X11 pointer, so the action never starts.
 @implementation NSImmediateActionGestureRecognizer
+@synthesize animationController = _animationController;
 @end
