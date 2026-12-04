@@ -26,14 +26,14 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <Foundation/NSKeyValueCoding.h>
 #import <Foundation/NSKeyValueObserving.h>
 #import <Foundation/NSString.h>
+#import <objc/runtime.h>
 
 @interface NSControllerSelectionProxy (FwdDecls)
 
 - (void) _startObservingKey: (NSString *) key;
 - (void) _startObservingSelectedObjects;
 - (void) _stopObservingSelectedObjects;
-- (void) _detachObservationProxies;
-- (void) _attachObservationProxies;
+- (NSMutableArray *) _observedObjectsAndKeys;
 
 @end
 
@@ -68,6 +68,18 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     [super dealloc];
 }
 
+// What this proxy observes. The controller's selected objects can be others by the
+// time the observation ends, when its content changed.
+- (NSMutableArray *) _observedObjectsAndKeys {
+    static char key;
+    NSMutableArray *result = objc_getAssociatedObject(self, &key);
+    if (result == nil) {
+        result = [NSMutableArray array];
+        objc_setAssociatedObject(self, &key, result, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return result;
+}
+
 - (void) _startObservingKey: (NSString *) key {
     // Stop observing all the current selectedObjects for the keys we're
     // interested in
@@ -78,6 +90,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
                    options: NSKeyValueObservingOptionOld |
                             NSKeyValueObservingOptionNew
                    context: nil];
+        [[self _observedObjectsAndKeys] addObject: @[ obj, key ]];
     }
 }
 
@@ -170,14 +183,11 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 }
 
 - (void) _stopObservingSelectedObjects {
-    // Stop observing all the current selectedObjects for the keys we're
-    // interested in
-    NSArray *selectedObjects = [_controller selectedObjects];
-    for (id obj in selectedObjects) {
-        for (id key in _cachedKeysForKVO) {
-            [obj removeObserver: self forKeyPath: key];
-        }
-    }
+    // Stop observing for the keys we've been interested in
+    NSMutableArray *observed = [self _observedObjectsAndKeys];
+    for (NSArray *pair in observed)
+        [[pair objectAtIndex: 0] removeObserver: self forKeyPath: [pair objectAtIndex: 1]];
+    [observed removeAllObjects];
 }
 
 - (void) _startObservingSelectedObjects {
@@ -191,6 +201,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
                        options: NSKeyValueObservingOptionOld |
                                 NSKeyValueObservingOptionNew
                        context: nil];
+            [[self _observedObjectsAndKeys] addObject: @[ obj, key ]];
         }
     }
 }
@@ -215,10 +226,6 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
         [self willChangeValueForKey: key];
     }
     [_cachedValues removeAllObjects];
-    // Observers of the proxy watch the selected objects through
-    // observableSelection; take them off the old selection before it goes
-    // away and put them on the new one in -controllerDidChange.
-    [self _detachObservationProxies];
     [_observableSelection release];
     _observableSelection = nil;
 }
@@ -237,26 +244,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     }
 
     [self _startObservingSelectedObjects];
-    [self _attachObservationProxies];
     _respondingToSelectionChanges = NO;
-}
-
-- (void) _detachObservationProxies {
-    if (_observableSelection == nil)
-        return;
-    for (_NSObservationProxy *proxy in _observationProxies)
-        [_observableSelection removeObserver: proxy forKeyPath: [proxy keyPath]];
-}
-
-- (void) _attachObservationProxies {
-    if ([_observationProxies count] == 0)
-        return;
-    id selection = [self observableSelection];
-    for (_NSObservationProxy *proxy in _observationProxies)
-        [selection addObserver: proxy
-                    forKeyPath: [proxy keyPath]
-                       options: proxy->_options & ~NSKeyValueObservingOptionInitial
-                       context: proxy->_context];
 }
 
 - (void) observeValueForKeyPath: (NSString *) keyPath
@@ -286,17 +274,12 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
                                                 observer: observer
                                                   object: self];
     [proxy setNotifyObject: YES];
-    proxy->_options = options;
-    proxy->_context = context;
     [_observationProxies addObject: proxy];
 
-    // While the selection changes, the observers are off the selection; they
-    // all go on the new one in -controllerDidChange.
-    if (_respondingToSelectionChanges == 0)
-        [[self observableSelection] addObserver: proxy
-                                     forKeyPath: keyPath
-                                        options: options
-                                        context: context];
+    [[self observableSelection] addObserver: proxy
+                                 forKeyPath: keyPath
+                                    options: options
+                                    context: context];
 
     [proxy release];
 }
@@ -315,10 +298,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     [proxy release];
 
     if (idx != NSNotFound) {
-        if (_respondingToSelectionChanges == 0)
-            [[self observableSelection]
-                    removeObserver: [_observationProxies objectAtIndex: idx]
-                        forKeyPath: keyPath];
+        [[self observableSelection]
+                removeObserver: [_observationProxies objectAtIndex: idx]
+                    forKeyPath: keyPath];
         [_observationProxies removeObjectAtIndex: idx];
     }
 }

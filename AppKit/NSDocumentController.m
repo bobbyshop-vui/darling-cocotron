@@ -661,9 +661,15 @@ static NSError *UntitledDocumentError(void) {
 {
     BOOL wasAlreadyOpen = url != nil && [self documentForURL: url] != nil;
     NSError *error = nil;
-    NSDocument *document = [self openDocumentWithContentsOfURL: url
-                                                       display: display
-                                                         error: &error];
+    NSDocument *document;
+    SEL modern = @selector(openDocumentWithContentsOfURL:display:completionHandler:);
+
+    // Only a subclass that does not override this method can expect to have the
+    // deprecated one called: it may have been written before this one existed.
+    if ([self methodForSelector: modern] == [NSDocumentController instanceMethodForSelector: modern])
+        document = [self openDocumentWithContentsOfURL: url display: display error: &error];
+    else
+        document = [self _openDocumentWithContentsOfURL: url display: display error: &error];
     if (document == nil && error == nil)
         error = [NSError errorWithDomain: NSCocoaErrorDomain
                                     code: NSFileReadUnknownError

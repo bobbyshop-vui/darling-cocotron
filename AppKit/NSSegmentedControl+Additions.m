@@ -51,11 +51,12 @@ static const char NSSegmentedControlSegmentElementsKey;
 
 @implementation NSSegmentedControl (Additions)
 
-- (NSArray *) accessibilityChildren {
-    NSArray *children = [super accessibilityChildren];
-    if (children != nil)
-        return children;
+// A group of radio buttons, so it is not ignored like a plain view.
+- (BOOL) isAccessibilityElement {
+    return YES;
+}
 
+- (NSArray *) accessibilityChildren {
     NSArray *elements = objc_getAssociatedObject(
             self, &NSSegmentedControlSegmentElementsKey);
     NSInteger count = [self segmentCount];
@@ -68,6 +69,9 @@ static const char NSSegmentedControlSegmentElementsKey;
             }
             NSAccessibilityElement *element =
                     [[NSAccessibilityElement alloc] init];
+            [element setAccessibilityElement: YES];
+            [element setAccessibilityRole: NSAccessibilityRadioButtonRole];
+            [element setAccessibilityParent: self];
             [resized addObject: element];
             [element release];
         }

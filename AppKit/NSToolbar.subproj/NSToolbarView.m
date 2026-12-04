@@ -57,6 +57,12 @@ NSString *const _NSToolbarItemIdentifierPboardType = @"NSToolbarItemIdentifierPb
 
 @implementation NSToolbarView
 
+// The class has its own method, so that an application that replaces it changes
+// the toolbar only, and not every view.
+- (NSView *) hitTest: (NSPoint) point {
+    return [super hitTest: point];
+}
+
 - (instancetype) initWithFrame: (NSRect) frame {
     [super initWithFrame: frame];
     [self setAutoresizesSubviews: YES];

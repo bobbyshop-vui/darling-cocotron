@@ -206,9 +206,10 @@ static NSAssetCatalogColor *colorFromRecord(Span record, BOOL dark) {
     uint32_t count = le32(record.bytes + 12);
     if (count == 0 || count > 4 || count > (record.length - 16) / 8)
         return nil;
+    // The other spaces (the extended range ones) are taken for the plain ones.
     if (space != NSAssetCatalogColorSpaceSRGB && space != NSAssetCatalogColorSpaceGrayGamma22 &&
         space != NSAssetCatalogColorSpaceDisplayP3)
-        return nil;
+        space = count == 2 ? NSAssetCatalogColorSpaceGrayGamma22 : NSAssetCatalogColorSpaceSRGB;
     if (space == NSAssetCatalogColorSpaceGrayGamma22 ? count != 2 : count != 4)
         return nil;
 
@@ -217,7 +218,7 @@ static NSAssetCatalogColor *colorFromRecord(Span record, BOOL dark) {
     color->dark = dark;
     color->componentCount = count;
     for (uint32_t i = 0; i < count; i++)
-        color->components[i] = leDouble(record.bytes + 16 + 8 * i);
+        color->components[i] = MAX(0, MIN(1, leDouble(record.bytes + 16 + 8 * i)));
     return color;
 }
 

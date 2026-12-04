@@ -794,8 +794,12 @@ typedef struct __VFlags {
     [NS_EXTRA(NSView, self)->_menu release];
 
     _superview = nil;
-    [_subviews makeObjectsPerformSelector: @selector(_setSuperview:)
-                               withObject: nil];
+    // The subviews are removed like any other, so that those that override the method can
+    // clean up, but without a word to this view.
+    NSArray *subviews = [_subviews copy];
+    [subviews makeObjectsPerformSelector: @selector(_setSuperview:) withObject: nil];
+    [subviews makeObjectsPerformSelector: @selector(removeFromSuperview)];
+    [subviews release];
 
     [_subviews release];
     [NS_EXTRA(NSView, self)->_draggedTypes release];

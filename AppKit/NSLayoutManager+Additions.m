@@ -63,4 +63,53 @@ static _NSLayoutManagerAdditions *_NSLayoutManagerAdditionsOf(NSLayoutManager *o
     return _lmTypesetterBehaviorSet ? _lmTypesetterBehavior : -1;
 }
 
+- (NSGlyph) glyphAtIndex: (NSUInteger) glyphIndex isValidIndex: (BOOL *) isValid {
+    BOOL valid = glyphIndex < [self numberOfGlyphs];
+    NSGlyph glyphs[2] = {0, 0};
+
+    if (valid)
+        [self getGlyphs: glyphs range: NSMakeRange(glyphIndex, 1)];
+    if (isValid != NULL)
+        *isValid = valid;
+    return glyphs[0];
+}
+
+- (NSGlyph) glyphAtIndex: (NSUInteger) glyphIndex {
+    BOOL valid = NO;
+    NSGlyph glyph = [self glyphAtIndex: glyphIndex isValidIndex: &valid];
+
+    if (!valid)
+        [NSException raise: NSRangeException
+                    format: @"-[%@ %s] glyph index %lu out of range", [self class],
+                            sel_getName(_cmd), (unsigned long) glyphIndex];
+    return glyph;
+}
+
+- (NSUInteger) glyphIndexForCharacterAtIndex: (NSUInteger) charIndex {
+    if (charIndex >= [[self textStorage] length])
+        return [self numberOfGlyphs];
+    return [self glyphRangeForCharacterRange: NSMakeRange(charIndex, 1)
+                        actualCharacterRange: NULL].location;
+}
+
+- (void) showAttachmentCell: (NSCell *) cell
+                     inRect: (NSRect) rect
+             characterIndex: (NSUInteger) attachmentIndex
+{
+    NSTextView *textView = [self textViewForBeginningOfSelection];
+
+    if ([cell respondsToSelector: @selector(drawWithFrame:inView:characterIndex:layoutManager:)])
+        [(id<NSTextAttachmentCell>) cell drawWithFrame: rect
+                                                inView: textView
+                                        characterIndex: attachmentIndex
+                                         layoutManager: self];
+    else
+        [cell drawWithFrame: rect inView: textView];
+}
+
+// Line fragments are never truncated by this layout manager.
+- (NSRange) truncatedGlyphRangeInLineFragmentForGlyphAtIndex: (NSUInteger) glyphIndex {
+    return NSMakeRange(NSNotFound, 0);
+}
+
 @end

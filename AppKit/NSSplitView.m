@@ -734,6 +734,14 @@ static const char arrangedConstraintsKey;
         if (![subview translatesAutoresizingMaskIntoConstraints] || [[subview constraints] count] > 0)
             constraintBased = YES;
     }
+    // Whoever sizes the subviews itself keeps the layout without constraints.
+    SEL resize = @selector(resizeSubviewsWithOldSize:);
+    if ([self methodForSelector: resize] != [NSSplitView instanceMethodForSelector: resize] ||
+        [NS_EXTRA(NSSplitView, self)->_delegate respondsToSelector: @selector(splitView:resizeSubviewsWithOldSize:)]) {
+        constraintBased = NO;
+        for (subview in visible)
+            [subview setTranslatesAutoresizingMaskIntoConstraints: YES];
+    }
     if (constraintBased) {
         for (subview in visible)
             [subview setTranslatesAutoresizingMaskIntoConstraints: NO];

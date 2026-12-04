@@ -125,6 +125,27 @@ APPKIT_EXPORT NSNotificationName NSControlTintDidChangeNotification;
 // Legacy ObjC ABI (i386): instance size must stay 0x14, Apple's; the ivars
 // before the extras sit at Apple's offsets. Add new state to the extra
 // struct, never as an ivar.
+typedef NS_ENUM(NSUInteger, NSCellAttribute) {
+    NSCellDisabled = 0,
+    // NSCellState = 1 is not declared: the name is taken by the NSCellState
+    // typedef above.
+    NSPushInCell = 2,
+    NSCellEditable = 3,
+    NSChangeGrayCell = 4,
+    NSCellHighlighted = 5,
+    NSCellLightsByContents = 6,
+    NSCellLightsByGray = 7,
+    NSChangeBackgroundCell = 8,
+    NSCellLightsByBackground = 9,
+    NSCellIsBordered = 10,
+    NSCellHasOverlappingImage = 11,
+    NSCellHasImageHorizontal = 12,
+    NSCellHasImageOnLeftOrBottom = 13,
+    NSCellChangesContents = 14,
+    NSCellIsInsetButton = 15,
+    NSCellAllowsMixedState = 16
+};
+
 @interface NSCell : NSObject <NSCopying, NSCoding, NSUserInterfaceItemIdentification> {
     NS_LEGACY_IVAR_PAD(_NSCellReserved1, 12)
     NS_EXTRA_IVARS_BEGIN(NSCell)
@@ -321,6 +342,11 @@ APPKIT_EXPORT NSNotificationName NSControlTintDidChangeNotification;
                    inRect: (NSRect) rect
                    ofView: (NSView *) view;
 
+@end
+
+@interface NSCell (NSCellAttribute)
+- (NSInteger) cellAttribute: (NSCellAttribute) parameter;
+- (void) setCellAttribute: (NSCellAttribute) parameter to: (NSInteger) value;
 @end
 
 @interface NSCell (NSAccessibility) <NSAccessibility, NSAccessibilityElement>

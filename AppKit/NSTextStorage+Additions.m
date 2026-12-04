@@ -13,4 +13,8 @@
     return NO;
 }
 
+// Attributes are fixed when an edit ends.
+- (void) ensureAttributesAreFixedInRange: (NSRange) range {
+}
+
 @end

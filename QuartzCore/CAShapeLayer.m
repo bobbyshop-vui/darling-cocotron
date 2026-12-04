@@ -157,8 +157,9 @@ static void replaceColor(CGColorRef *slot, CGColorRef value) {
     [super dealloc];
 }
 
+// The path stays valid when another one is set, for callers that animate from it.
 - (CGPathRef) path {
-    return NS_EXTRA(CAShapeLayer, self)->_path;
+    return (CGPathRef) [[(id) NS_EXTRA(CAShapeLayer, self)->_path retain] autorelease];
 }
 
 - (void) setPath: (CGPathRef) path {

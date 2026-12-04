@@ -17,6 +17,7 @@
  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#import <AppKit/NSLayoutAnchor.h>
 #import <AppKit/NSLayoutConstraint.h>
 #import "NSLayoutConstraintInternal.h"
 #import <Foundation/NSArray.h>
@@ -199,6 +200,16 @@ static BOOL _NSLayoutItemIsLegal(id item)
 
 - (id)firstItem { return NS_EXTRA(NSLayoutConstraint, self)->_firstItem; }
 - (id)secondItem { return NS_EXTRA(NSLayoutConstraint, self)->_secondItem; }
+- (NSLayoutAnchor *)firstAnchor
+{
+    return [[[NSLayoutAnchor alloc] initWithItem:[self firstItem] attribute:[self firstAttribute]] autorelease];
+}
+- (NSLayoutAnchor *)secondAnchor
+{
+    if ([self secondItem] == nil || [self secondAttribute] == NSLayoutAttributeNotAnAttribute)
+        return nil;
+    return [[[NSLayoutAnchor alloc] initWithItem:[self secondItem] attribute:[self secondAttribute]] autorelease];
+}
 - (NSLayoutAttribute)firstAttribute { return NS_EXTRA(NSLayoutConstraint, self)->_firstAttribute; }
 - (NSLayoutAttribute)secondAttribute { return NS_EXTRA(NSLayoutConstraint, self)->_secondAttribute; }
 - (NSLayoutRelation)relation { return NS_EXTRA(NSLayoutConstraint, self)->_relation; }

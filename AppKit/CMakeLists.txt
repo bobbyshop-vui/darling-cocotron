@@ -206,7 +206,10 @@ set(AppKit_sources
 	NSWorkspaceVolumeEvents.m
 	NSBezierPath.m
 	NSWindowAnimationContext.m
+	NSCell+Additions.m
 	NSCellUndoManager.m
+	NSColor+Additions.m
+	NSToolbarItem+Additions.m
 	NSFontPanelCell.m
 	NSThemeFrame.m
 	NSStringDrawer.m
