@@ -26,18 +26,6 @@
 @class NSFetchRequest;
 @class NSAsynchronousFetchRequest;
 
-typedef NS_ENUM(NSUInteger, NSBatchUpdateRequestResultType) {
-    NSStatusOnlyResultType = 0x0,
-    NSUpdatedObjectIDsResultType = 0x1,
-    NSUpdatedObjectsCountResultType = 0x2
-};
-
-typedef NS_ENUM(NSUInteger, NSBatchDeleteRequestResultType) {
-    NSBatchDeleteResultTypeStatusOnly = 0x0,
-    NSBatchDeleteResultTypeObjectIDs = 0x1,
-    NSBatchDeleteResultTypeCount = 0x2
-};
-
 typedef NS_ENUM(NSInteger, NSPersistentHistoryResultType) {
     NSPersistentHistoryResultTypeStatusOnly = 0x0,
     NSPersistentHistoryResultTypeObjectIDs = 0x1,

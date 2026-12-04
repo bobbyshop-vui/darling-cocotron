@@ -40,6 +40,9 @@ typedef NS_ENUM(NSUInteger, NSAssetCatalogColorSpace) {
 // per file; nil if the bundle has none.
 + (NSAssetCatalog *) catalogForBundle: (NSBundle *) bundle;
 
+// The image of the first of the bundles whose catalog has it.
++ (NSImage *) imageNamed: (NSString *) name inBundles: (NSArray *) bundles;
+
 // The stored values of the named color: at most one per appearance, the
 // default appearance's first. nil if the catalog has no color of that name.
 - (NSArray *) colorsNamed: (NSString *) name;

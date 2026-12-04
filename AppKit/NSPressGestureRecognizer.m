@@ -17,6 +17,7 @@
  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#import "NSGestureRecognizer-Private.h"
 #import <AppKit/NSPressGestureRecognizer.h>
 #import <AppKit/NSEvent.h>
 
@@ -143,5 +144,9 @@
 - (void) mouseUp: (NSEvent *) event { [self _pressUp: event]; }
 - (void) rightMouseUp: (NSEvent *) event { [self _pressUp: event]; }
 - (void) otherMouseUp: (NSEvent *) event { [self _pressUp: event]; }
+
++ (unsigned int) _defaultDelayedEvents {
+    return _NSGestureRecognizerDelaysPrimaryMouseButtonEvents;
+}
 
 @end

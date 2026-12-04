@@ -89,6 +89,75 @@ include_directories(
 )
 
 set(AppKit_sources
+	NSAlignmentFeedbackFilter+Additions.m
+	NSApplication+Additions.m
+	NSBox+Additions.m
+	NSBrowser+Additions.m
+	NSButton+Additions.m
+	NSCollectionView+Additions.m
+	NSColorList+Additions.m
+	NSColorSpace+Additions.m
+	NSControl+Additions.m
+	NSDocument+Additions.m
+	NSEvent+Additions.m
+	NSFilePromiseReceiver+Additions.m
+	NSFileWrapper+Additions.m
+	NSFont+Additions.m
+	NSFontCollection+Additions.m
+	NSFontDescriptor+Additions.m
+	NSGlyphInfo+Additions.m
+	NSGradient+Additions.m
+	NSGraphicsContext+Additions.m
+	NSImage+Additions.m
+	NSImageRep+Additions.m
+	NSInputManager+Additions.m
+	NSLayoutManager+Additions.m
+	NSLevelIndicator+Additions.m
+	NSMatrix+Additions.m
+	NSMenu+Additions.m
+	NSMovie+Additions.m
+	NSObjectController+Additions.m
+	NSOpenGLPixelFormat+Additions.m
+	NSOutlineView+Additions.m
+	NSPageLayout+Additions.m
+	NSPanGestureRecognizer+Additions.m
+	NSPopUpButtonCell+Additions.m
+	NSPopover+Additions.m
+	NSPredicateEditorRowTemplate+Additions.m
+	NSPrintInfo+Additions.m
+	NSPrintOperation+Additions.m
+	NSPrintPanel+Additions.m
+	NSPrinter+Additions.m
+	NSSavePanel+Additions.m
+	NSScrollView+Additions.m
+	NSSegmentedControl+Additions.m
+	NSSharingService+Additions.m
+	NSSlider+Additions.m
+	NSSliderCell+Additions.m
+	NSSound+Additions.m
+	NSSplitViewController+Additions.m
+	NSSplitViewItem+Additions.m
+	NSString+Additions.m
+	NSTabView+Additions.m
+	NSTabViewItem+Additions.m
+	NSTableView+Additions.m
+	NSText+Additions.m
+	NSTextBlock+Additions.m
+	NSTextContainer+Additions.m
+	NSTextField+Additions.m
+	NSTextInputContext+Additions.m
+	NSTextList+Additions.m
+	NSTextStorage+Additions.m
+	NSTextView+Additions.m
+	NSTouch+Additions.m
+	NSTrackingArea+Additions.m
+	NSTreeNode+Additions.m
+	NSURL+Additions.m
+	NSViewBackingLayer+Additions.m
+	NSViewController+Additions.m
+	NSWindow+Additions.m
+	NSWorkspace+Additions.m
+	NSResponder+XcodeAccessibility.m
 	NSDictionaryControllerKeyValuePair.m
 	NSMediaLibraryBrowserController.m
 	NSMenuItemCell+XcodeAdditions.m

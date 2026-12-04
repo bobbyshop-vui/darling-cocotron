@@ -137,7 +137,6 @@ DARLING_APPKIT_STUB_BODIES(NSToolTipPanel)
  * must not be lumped in with the binding-option strings above.
  */
 
-NSString *const NSContentArrayForMultipleSelectionBinding = @"NSContentArrayForMultipleSelection";
 NSString *const NSGlyphInfoAttributeName = @"NSGlyphInfo";
 NSString *const NSImageNameAudioOutputVolumeHighTemplate = @"NSAudioOutputVolumeHighTemplate";
 NSString *const NSMaxValueBinding = @"NSMaxValue";

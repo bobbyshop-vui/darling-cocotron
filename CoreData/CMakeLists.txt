@@ -19,14 +19,33 @@ include_directories(
 	${CMAKE_SOURCE_DIR}/src/external/icu/icuSources/common
 
 	${CMAKE_CURRENT_SOURCE_DIR}
+	${CMAKE_SOURCE_DIR}/src/external/sqlite
 )
 
 set(CoreData_sources
+    NSFetchRequest+Additions.m
+    NSManagedObjectContext+Additions.m
+    NSPropertyDescription+Additions.m
+    NSAsynchronousFetchRequest.m
+    NSConstraintConflict.m
+    NSCoreDataCoreSpotlightDelegate.m
+    NSExpressionDescription.m
+    NSFetchIndexDescription.m
+    NSFetchIndexElementDescription.m
+    NSFetchedResultsController.m
+    NSIncrementalStoreNode.m
+    NSMigrationManager.m
+    NSPersistentHistoryChangeRequest.m
+    NSPersistentHistoryToken.m
+    NSPersistentHistoryTransaction.m
+    NSPersistentStoreResult.m
+    _NSPersistenceUtilities.m
     CoreDataErrors.m
-    # dllmain.m
     NSAtomicStoreCacheNode.m
     NSAtomicStore.m
     NSAttributeDescription.m
+    NSBatchDeleteRequest.m
+    NSBatchUpdateRequest.m
     NSEntityDescription.m
     NSEntityMapping.m
     NSFetchedPropertyDescription.m
@@ -41,33 +60,18 @@ set(CoreData_sources
     NSManagedObjectSetEnumerator.m
     NSManagedObjectSet.m
     NSMappingModel.m
+    NSPersistentContainer.m
+    NSPersistentStoreDescription.m
     NSPersistentStoreCoordinator.m
     NSPersistentStore.m
-    NSAsynchronousFetchRequest.m
-    NSBatchDeleteRequest.m
-    NSBatchUpdateRequest.m
-    NSConstraintConflict.m
-    NSCoreDataCoreSpotlightDelegate.m
-    NSExpressionDescription.m
-    NSFetchIndexDescription.m
-    NSFetchIndexElementDescription.m
-    NSFetchedResultsController.m
-    NSIncrementalStoreNode.m
-    NSMigrationManager.m
-    NSPersistentContainer.m
-    NSPersistentHistoryChangeRequest.m
-    NSPersistentHistoryToken.m
-    NSPersistentHistoryTransaction.m
-    NSPersistentStoreDescription.m
     NSPersistentStoreRequest.m
-    NSPersistentStoreResult.m
     NSPropertyDescription.m
     NSPropertyMapping.m
     NSRelationshipDescription.m
+    NSSQLitePersistentStore.m
     NSXMLPersistentStore.m
     NSMergeConflict.m
     NSMergePolicy.m
-    _NSPersistenceUtilities.m
 )
 
 set_source_files_properties(${CoreData_sources} LANGUAGE C)
@@ -93,4 +97,5 @@ add_framework(CoreData
 		system
 		CoreFoundation
 		Foundation
+		sqlite3
 )

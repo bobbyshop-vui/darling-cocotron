@@ -143,3 +143,33 @@ COREGRAPHICS_EXPORT bool CGPathIsEllipse(CGPathRef path, CGRect *rect) {
     return matches;
 }
 
+COREGRAPHICS_EXPORT int CGContextGetFontRenderingStyle(CGContextRef context) {
+    (void)context;
+    return 0;
+}
+
+COREGRAPHICS_EXPORT CGColorRef
+CGContextGetFontSmoothingBackgroundColor(CGContextRef context)
+{
+    (void)context;
+    return NULL;
+}
+
+COREGRAPHICS_EXPORT void CGContextSetFontRenderingStyle(CGContextRef context, ...) {
+    (void)context;
+}
+
+COREGRAPHICS_EXPORT void *CGImageGetImageProvider(CGImageRef image) {
+    (void)image;
+    return NULL;
+}
+
+COREGRAPHICS_EXPORT bool CGPDFPageContainsWideGamutContent(CGPDFPageRef page) {
+    (void)page;
+    return false;
+}
+
+COREGRAPHICS_EXPORT CGColorSpaceRef CGPDFPageGetColorSpace(CGPDFPageRef page) {
+    (void)page;
+    return NULL;
+}

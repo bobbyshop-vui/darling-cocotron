@@ -45,7 +45,9 @@
 
 - (void) dealloc {
     [_identifier release];
-    [_persistentStoreMetadata release];
+    [_configurationName release];
+    [_url release];
+    [_options release];
     [super dealloc];
 }
 

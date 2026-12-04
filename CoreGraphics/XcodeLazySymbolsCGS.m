@@ -34,3 +34,59 @@ CGSCopyDisplayColorSpace(CGDirectDisplayID displayID)
 
 const CFStringRef kCGSSessionIDKey = CFSTR("kCGSSessionIDKey");
 const CFStringRef kCGSSessionUserIDKey = CFSTR("kCGSSessionUserIDKey");
+
+COREGRAPHICS_EXPORT CGError
+CGSFindWindowAndOwner(CGSConnectionID connection,
+                      CGWindowID startWindow,
+                      int orderingOperation,
+                      bool isDragging,
+                      const CGPoint *screenPoint,
+                      CGPoint *windowPoint,
+                      CGWindowID *foundWindow,
+                      CGSConnectionID *foundConnection)
+{
+    (void)connection;
+    (void)startWindow;
+    (void)orderingOperation;
+    (void)isDragging;
+    (void)screenPoint;
+    if (windowPoint != NULL)
+        *windowPoint = CGPointZero;
+    if (foundWindow != NULL)
+        *foundWindow = 0;
+    if (foundConnection != NULL)
+        *foundConnection = 0;
+    return kCGErrorFailure;
+}
+
+COREGRAPHICS_EXPORT CGError
+CGSGetCurrentCursorLocation(CGSConnectionID connection, CGPoint *location)
+{
+    (void)connection;
+    if (location != NULL)
+        *location = CGPointZero;
+    return location != NULL ? kCGErrorSuccess : kCGErrorIllegalArgument;
+}
+
+COREGRAPHICS_EXPORT int CGSInputButtonState(int button)
+{
+    (void)button;
+    return 0;
+}
+
+COREGRAPHICS_EXPORT CGError CGSSessionReleaseSessionID(int sessionID)
+{
+    (void)sessionID;
+    return kCGErrorSuccess;
+}
+
+COREGRAPHICS_EXPORT CGError
+CGSSetWindowBackgroundBlurRadius(CGSConnectionID connection,
+                                 CGWindowID window,
+                                 int radius)
+{
+    (void)connection;
+    (void)window;
+    (void)radius;
+    return kCGErrorSuccess;
+}

@@ -58,8 +58,28 @@ BOOL NSIsControllerMarker(id object) {
 }
 
 - initWithCoder: (NSCoder *) coder {
-    if ((self = [super init])) {
-        _editors = [[NSMutableArray alloc] init];
+    // (not -init: subclasses override it and decode their own state)
+    if ((self = [super init]) == nil)
+        return nil;
+    _editors = [[NSMutableArray alloc] init];
+
+    if (![coder allowsKeyedCoding]) {
+        NSInteger version = [coder versionForClassName: @"NSController"];
+
+        // A double, two objects and, from version 1, two bytes: all of unknown meaning
+        // (the objects are dictionary-like tables of the bindings machinery). They are
+        // read to stay in step with the archive and dropped.
+        double unknownDouble;
+        id unknown1 = nil, unknown2 = nil;
+        char unknownBytes[2];
+
+        [coder decodeValuesOfObjCTypes: "d", &unknownDouble];
+        unknown1 = [[coder decodeObject] retain];
+        unknown2 = [[coder decodeObject] retain];
+        [unknown1 release];
+        [unknown2 release];
+        if (version >= 1)
+            [coder decodeValuesOfObjCTypes: "cc", &unknownBytes[0], &unknownBytes[1]];
     }
     return self;
 }
@@ -83,6 +103,25 @@ BOOL NSIsControllerMarker(id object) {
     return YES;
 }
 
+- (void) discardEditing {
+    NSEnumerator *e = [_editors objectEnumerator];
+    id editor;
+    while ((editor = [e nextObject]))
+        [editor discardEditing];
+}
+
+- (BOOL) isEditing {
+    return [_editors count] > 0;
+}
+
+- (void) objectDidBeginEditing: editor {
+    [_editors addObject: editor];
+}
+
+- (void) objectDidEndEditing: editor {
+    [_editors removeObject: editor];
+}
+
 - (void) commitEditingWithDelegate: (id) delegate
                  didCommitSelector: (SEL) didCommitSelector
                        contextInfo: (void *) contextInfo
@@ -103,25 +142,6 @@ BOOL NSIsControllerMarker(id object) {
             [invocation invokeWithTarget: delegate];
         }
     }
-}
-
-- (void) discardEditing {
-    NSEnumerator *e = [_editors objectEnumerator];
-    id editor;
-    while ((editor = [e nextObject]))
-        [editor discardEditing];
-}
-
-- (BOOL) isEditing {
-    return [_editors count] > 0;
-}
-
-- (void) objectDidBeginEditing: editor {
-    [_editors addObject: editor];
-}
-
-- (void) objectDidEndEditing: editor {
-    [_editors removeObject: editor];
 }
 
 @end

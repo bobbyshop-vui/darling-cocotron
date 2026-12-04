@@ -17,6 +17,7 @@
  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#import "NSGestureRecognizer-Private.h"
 #import <AppKit/NSClickGestureRecognizer.h>
 #import <AppKit/NSEvent.h>
 
@@ -146,6 +147,10 @@
 - (void)forwardInvocation:(NSInvocation *)anInvocation
 {
     NSLog(@"Stub called: %@ in %@", NSStringFromSelector([anInvocation selector]), [self class]);
+}
+
++ (unsigned int) _defaultDelayedEvents {
+    return _NSGestureRecognizerDelaysPrimaryMouseButtonEvents;
 }
 
 @end

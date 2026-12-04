@@ -17,6 +17,8 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
+#import <Foundation/NSThread.h>
+#import <objc/runtime.h>
 #import "NSCustomObject.h"
 #import "NSIBObjectData.h"
 #import "NSNibHelpConnector.h"
@@ -35,6 +37,44 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #include <string.h>
 
 NSString *const NSNibOwner = @"NSOwner";
+/*
+ * Real AppKit resolves a nib's named resources (NSCustomResource images,
+ * sounds) against the bundle the nib was loaded from, not just the main
+ * bundle.  Xcode's own windows live in nibs inside IDEKit.framework and friends,
+ * so we remember the nib's path and publish its enclosing bundle in the thread
+ * dictionary while it is being decoded.  NSCustomResource reads it back via
+ * NSNibCurrentLoadingBundle().
+ */
+static char NSNibPathKey;
+static NSString *const NSNibLoadingBundleKey = @"__NSNibLoadingBundle";
+
+static NSBundle *NSNibBundleForPath(NSString *path) {
+    NSString *dir = path;
+
+    while ([dir length] > 1) {
+        NSString *ext = [dir pathExtension];
+
+        if ([ext isEqualToString: @"framework"] ||
+            [ext isEqualToString: @"app"] || [ext isEqualToString: @"bundle"] ||
+            [ext isEqualToString: @"plugin"] ||
+            [ext isEqualToString: @"ideplugin"] ||
+            [ext isEqualToString: @"xcplugin"] ||
+            [ext isEqualToString: @"appex"])
+        {
+            NSBundle *bundle = [NSBundle bundleWithPath: dir];
+            if (bundle != nil)
+                return bundle;
+        }
+        dir = [dir stringByDeletingLastPathComponent];
+    }
+    return nil;
+}
+
+NSBundle *NSNibCurrentLoadingBundle(void) {
+    return [[[NSThread currentThread] threadDictionary]
+            objectForKey: NSNibLoadingBundleKey];
+}
+
 NSString *const NSNibTopLevelObjects = @"NSNibTopLevelObjects";
 
 @interface NSToolbar (NSNibConnections)
@@ -111,6 +151,7 @@ static BOOL NSNibDataIsKeyed(NSData *data) {
 }
 
 - initWithContentsOfFile: (NSString *) path {
+    objc_setAssociatedObject(self, &NSNibPathKey, path, OBJC_ASSOCIATION_COPY);
 
     NIBDEBUG(@"initWithContentsOfFile: %@", path);
 
@@ -231,10 +272,22 @@ static BOOL NSNibDataIsKeyed(NSData *data) {
 - (BOOL) instantiateNibWithExternalNameTable: (NSDictionary *) nameTable {
     NIBDEBUG(@"instantiateNibWithExternalNameTable: %@", nameTable);
 
+    // Images and sounds come from the bundle of the nib.
+    NSMutableDictionary *threadDictionary = [[NSThread currentThread] threadDictionary];
+    NSBundle *outerBundle = [[threadDictionary objectForKey: NSNibLoadingBundleKey] retain];
+    NSBundle *bundle = NSNibBundleForPath(objc_getAssociatedObject(self, &NSNibPathKey));
+    if (bundle != nil)
+        [threadDictionary setObject: bundle forKey: NSNibLoadingBundleKey];
+
     _nameTable = [nameTable retain];
     @try {
         return [self _instantiateWithNameTable];
     } @finally {
+        if (outerBundle != nil)
+            [threadDictionary setObject: outerBundle forKey: NSNibLoadingBundleKey];
+        else
+            [threadDictionary removeObjectForKey: NSNibLoadingBundleKey];
+        [outerBundle release];
         [_nameTable release];
         _nameTable = nil;
     }

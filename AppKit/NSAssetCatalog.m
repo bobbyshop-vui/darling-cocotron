@@ -808,6 +808,15 @@ static NSBitmapImageRep *bitmapFromPixels(NSData *pixels, size_t stride, uint32_
     }
 }
 
++ (NSImage *) imageNamed: (NSString *) name inBundles: (NSArray *) bundles {
+    for (NSBundle *bundle in bundles) {
+        NSImage *image = [[self catalogForBundle: bundle] imageNamed: name];
+        if (image != nil)
+            return image;
+    }
+    return nil;
+}
+
 - (NSArray *) colorsNamed: (NSString *) name {
     return name == nil ? nil : [_colors objectForKey: name];
 }

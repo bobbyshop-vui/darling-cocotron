@@ -54,6 +54,8 @@ static NSArray *NSCustomResourceBundles(void) {
 
         _className = [[keyed decodeObjectForKey: @"NSClassName"] retain];
         _resourceName = [[keyed decodeObjectForKey: @"NSResourceName"] retain];
+        _catalogName = [[keyed decodeObjectForKey: @"NSCatalogName"] retain];
+        _symbolConfiguration = [[keyed decodeObjectForKey: @"NSImageSymbolConfiguration"] retain];
     } else {
         [coder decodeValuesOfObjCTypes:"@@", &_className, &_resourceName];
     }
@@ -191,13 +193,25 @@ static NSArray *NSCustomResourceBundles(void) {
 - (void) dealloc {
     [_className release];
     [_resourceName release];
+    [_catalogName release];
+    [_symbolConfiguration release];
     [super dealloc];
+}
+
+- (NSImage *) _systemSymbolImage {
+    NSImage *image = [NSImage imageWithSystemSymbolName: _resourceName accessibilityDescription: nil];
+    if (image != nil && [_symbolConfiguration isKindOfClass: [NSImageSymbolConfiguration class]])
+        image = [image imageWithSymbolConfiguration: _symbolConfiguration];
+    return image;
 }
 
 - awakeAfterUsingCoder: (NSCoder *) coder {
     id result = nil;
 
-    if ([_className isEqualToString: @"NSImage"])
+    if ([_className isEqualToString: @"NSImage"] &&
+        [_catalogName isEqualToString: @"system"])
+        result = [self _systemSymbolImage];
+    else if ([_className isEqualToString: @"NSImage"])
         result = [self loadImageWithName: _resourceName];
     else if ([_className isEqualToString: @"NSSound"])
         result = [self loadSoundWithName: _resourceName];

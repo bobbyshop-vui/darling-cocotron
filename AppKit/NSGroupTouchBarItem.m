@@ -85,5 +85,8 @@
     _groupUserInterfaceLayoutDirection = direction;
 }
 
++ (instancetype) alertStyleGroupItemWithIdentifier: (NSTouchBarItemIdentifier) identifier {
+    return [[[self alloc] initWithIdentifier: identifier] autorelease];
+}
 
 @end

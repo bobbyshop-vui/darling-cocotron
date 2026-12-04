@@ -22,6 +22,9 @@ include_directories(
 )
 
 set(QuartzCore_sources
+	CAGradientLayer+Additions.m
+	CALayer+Additions.m
+	CATransition+Additions.m
 	CAAnimationGroup.m
 	XcodeLazySymbols.m
 	CAAnimation.m

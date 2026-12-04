@@ -289,10 +289,13 @@ static DarlingPredicateResult _DarlingPredicateMatches(NSPredicate *predicate, N
             [self processPendingChanges];
         }
     };
+    // The block may release the last reference. The queue can't go away while it runs the block.
+    [self retain];
     if ([self _isOnContextQueue])
         work();
     else
         dispatch_sync(_contextQueue, work);
+    [self release];
 }
 
 - (void) dealloc {

@@ -304,3 +304,15 @@
 }
 
 @end
+
+@interface NSFunctionRow : NSObject
+@end
+
+@implementation NSFunctionRow
+
++ (BOOL) isDynamicFunctionRowAvailable
+{
+    return NO;
+}
+
+@end

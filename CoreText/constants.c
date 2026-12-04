@@ -165,3 +165,4 @@ const CFStringRef kCTFontContentSizeCategoryAccessibilityL = CFSTR("UICTContentS
 const CFStringRef kCTFontContentSizeCategoryAccessibilityXL = CFSTR("UICTContentSizeCategoryAccessibilityXL");
 const CFStringRef kCTFontContentSizeCategoryAccessibilityXXL = CFSTR("UICTContentSizeCategoryAccessibilityXXL");
 const CFStringRef kCTFontContentSizeCategoryAccessibilityXXXL = CFSTR("UICTContentSizeCategoryAccessibilityXXXL");
+const CFStringRef kCTUnderlineColorAttributeName = CFSTR("CTUnderlineColor");

@@ -1,5 +1,4 @@
 #import "NSManagedObjectMutableSet.h"
-#import "NSManagedObjectSetEnumerator.h"
 #import <CoreData/NSManagedObject.h>
 #import <CoreData/NSManagedObjectContext.h>
 #import <Foundation/NSRaise.h>
@@ -23,14 +22,11 @@
 }
 
 - member: object {
-    return [[_object valueForKey: _key] member: [object objectID]];
+    return [[_object valueForKey:_key] member:object];
 }
 
 - (NSEnumerator *) objectEnumerator {
-    NSEnumerator *enumerator = [[_object valueForKey: _key] objectEnumerator];
-    return [[[NSManagedObjectSetEnumerator alloc]
-            initWithManagedObjectContext: [_object managedObjectContext]
-                        objectEnumerator: enumerator] autorelease];
+    return [[_object valueForKey:_key] objectEnumerator];
 }
 
 - (void) addObject: object {
