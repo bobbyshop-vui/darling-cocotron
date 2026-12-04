@@ -379,7 +379,7 @@ static inline id childOfItemAtIndex(NSOutlineView *self, id item,
               numberOfRows = [self numberOfRows];
 
     for (; i < numberOfRows; i++) {
-        NSCell *dataCell = [column dataCellForRow: i];
+        NSCell *dataCell = [self _dataCellForTableColumn: column row: i];
         id item = [self itemAtRow: i];
         NSInteger level = [self levelForItem: item];
 
@@ -806,7 +806,8 @@ static void loadItemIntoMapTables(NSOutlineView *self, id item,
     NSTableColumn *tableColumn = [_tableColumns objectAtIndex: column];
 
     if (tableColumn == _outlineTableColumn) {
-        NSCell *dataCell = [tableColumn dataCellForRow: row];
+        NSCell *dataCell = [self _dataCellForTableColumn: tableColumn
+                                                      row: row];
         CGFloat indentPixels = [self levelForRow: row] * _indentationPerLevel;
         CGFloat cellWidth;
 
@@ -954,6 +955,20 @@ static void loadItemIntoMapTables(NSOutlineView *self, id item,
     [self setIndentationMarkerFollowsCell: temp];
 
     [super drawGridInClipRect: clipRect];
+}
+
+- (NSCell *) _dataCellForTableColumn: (NSTableColumn *) column
+                                 row: (NSInteger) row
+{
+    NSCell *cell = nil;
+
+    if ([_delegate respondsToSelector: @selector
+                   (outlineView:dataCellForTableColumn:item:)])
+        cell = [_delegate outlineView: self
+                dataCellForTableColumn: column
+                                  item: [self itemAtRow: row]];
+
+    return cell != nil ? cell : [column dataCellForRow: row];
 }
 
 - (NSCell *) preparedCellAtColumn: (NSInteger) columnNumber

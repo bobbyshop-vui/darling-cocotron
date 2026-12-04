@@ -376,6 +376,9 @@ typedef NS_OPTIONS(NSUInteger, NSTableViewAnimationOptions) {
         shouldSelectTableColumn: (NSTableColumn *) tableColumn;
 - (void) tableView: (NSTableView *) tableView
         mouseDownInHeaderOfTableColumn: (NSTableColumn *) tableColumn;
+- (NSCell *) tableView: (NSTableView *) tableView
+        dataCellForTableColumn: (NSTableColumn *) tableColumn
+                           row: (NSInteger) row;
 - (void) tableView: (NSTableView *) tableView
         willDisplayCell: cell
          forTableColumn: (NSTableColumn *) tableColumn

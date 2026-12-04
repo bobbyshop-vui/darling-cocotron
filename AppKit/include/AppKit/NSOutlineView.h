@@ -136,6 +136,9 @@ APPKIT_EXPORT NSString *const NSOutlineViewDisclosureButtonKey;
 - (BOOL) outlineView: (NSOutlineView *) outlineView shouldSelectItem: item;
 - (BOOL) outlineView: (NSOutlineView *) outlineView
         shouldSelectTableColumn: (NSTableColumn *) tableColumn;
+- (NSCell *) outlineView: (NSOutlineView *) outlineView
+        dataCellForTableColumn: (NSTableColumn *) tableColumn
+                          item: item;
 - (void) outlineView: (NSOutlineView *) outlineView
         willDisplayCell: cell
          forTableColumn: (NSTableColumn *) tableColumn

@@ -1402,11 +1402,26 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
                                                                                    row: row]];
 }
 
+// The delegate can pick the cell; otherwise it's the one of the column.
+- (NSCell *) _dataCellForTableColumn: (NSTableColumn *) column
+                                 row: (NSInteger) row
+{
+    NSCell *cell = nil;
+
+    if ([_delegate respondsToSelector: @selector
+                   (tableView:dataCellForTableColumn:row:)])
+        cell = [_delegate tableView: self
+                dataCellForTableColumn: column
+                                   row: row];
+
+    return cell != nil ? cell : [column dataCellForRow: row];
+}
+
 - (NSCell *) preparedCellAtColumn: (NSInteger) columnNumber
                               row: (NSInteger) row
 {
     NSTableColumn *column = [_tableColumns objectAtIndex: columnNumber];
-    NSCell *dataCell = [column dataCellForRow: row];
+    NSCell *dataCell = [self _dataCellForTableColumn: column row: row];
 
     [dataCell setControlView: self];
     id value = [self dataSourceObjectValueForTableColumn: column row: row];
@@ -1876,7 +1891,9 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
         return;
 
     NSCell *clickedCell =
-            viewBased ? nil : [clickedColumnObject dataCellForRow: _clickedRow];
+            viewBased ? nil
+                      : [self _dataCellForTableColumn: clickedColumnObject
+                                                  row: _clickedRow];
 
     [clickedCell setControlView: self];
     if ([clickedCell isKindOfClass: [NSButtonCell class]]) {
@@ -2087,7 +2104,7 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
     CGFloat minWidth = 0.0, width;
 
     for (i = 0; i < numberOfRows; ++i) {
-        NSCell *dataCell = [column dataCellForRow: i];
+        NSCell *dataCell = [self _dataCellForTableColumn: column row: i];
 
         [dataCell setControlView: self];
         [dataCell setObjectValue:
