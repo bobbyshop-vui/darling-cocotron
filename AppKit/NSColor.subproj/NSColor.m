@@ -81,17 +81,6 @@ static NSColor *constantWhite(CGFloat white, CGFloat alpha) {
 
 void NSColorInitializeDynamicSystemColors(void);
 
-// Builds a catalog color in the "System" list with an explicit sRGB value.
-static NSColor *NSColorSystemCatalogColor(NSString *name, CGFloat r, CGFloat g,
-                                          CGFloat b, CGFloat a)
-{
-    NSColor *value = [NSColor colorWithSRGBRed: r green: g blue: b alpha: a];
-
-    return [NSColor_catalog colorWithCatalogName: @"System"
-                                       colorName: name
-                                           color: value];
-}
-
 @implementation NSColor
 
 - (NSColorType) type {

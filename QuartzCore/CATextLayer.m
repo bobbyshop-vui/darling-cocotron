@@ -18,7 +18,7 @@
 */
 
 #import <QuartzCore/CATextLayer.h>
-#import <CoreText/CTFont.h>
+#import <CoreText/CoreText.h>
 #import "CAKeyedCoding.h"
 #import "CALayerInternal.h"
 
@@ -167,6 +167,26 @@ static BOOL drawTruncatedLine(CGContextRef context, CTFontRef font,
     [string release];
     [ellipsis release];
     return truncated != NULL;
+}
+
+// -CGColor of an NSColor, declared here to avoid importing AppKit.
+@interface NSObject (CATextLayerColors)
+- (CGColorRef) CGColor;
+@end
+
+// Text without a color is black.
+static void setFillColorFromAttributes(CGContextRef context, NSDictionary *attributes) {
+    id color = [attributes objectForKey: (id) kCTForegroundColorAttributeName];
+
+    if (color == nil)
+        color = [attributes objectForKey: @"NSColor"];
+    if ([color respondsToSelector: @selector(CGColor)])
+        color = (id) [color CGColor];
+
+    if (color != nil)
+        CGContextSetFillColorWithColor(context, (CGColorRef) color);
+    else
+        CGContextSetGrayFillColor(context, 0, 1);
 }
 
 @implementation CATextLayer
@@ -387,14 +407,91 @@ static BOOL drawTruncatedLine(CGContextRef context, CTFontRef font,
     return lines;
 }
 
+// Draws an attributed string. The string's attributes give its fonts and colors; the layer's font, fontSize and
+// foregroundColor are for plain strings (documented with those properties).
+- (void) _drawAttributedString: (NSAttributedString *) string inContext: (CGContextRef) context {
+    CTTypesetterRef typesetter = CTTypesetterCreateWithAttributedString((CFAttributedStringRef) string);
+    if (typesetter == NULL)
+        return;
+
+    CGRect bounds = [self bounds];
+    CGFloat top = CGRectGetMaxY(bounds);
+    NSString *text = [string string];
+    NSUInteger length = [text length];
+
+    CGContextSaveGState(context);
+    CGContextSetTextMatrix(context, CGAffineTransformIdentity);
+
+    for (NSUInteger index = 0; index < length && top > CGRectGetMinY(bounds);) {
+        NSUInteger end, contentsEnd;
+        [text getLineStart: NULL end: &end contentsEnd: &contentsEnd forRange: NSMakeRange(index, 0)];
+
+        NSUInteger count = contentsEnd - index;
+        if (NS_EXTRA(CATextLayer, self)->_wrapped && bounds.size.width > 0 && count > 0) {
+            CFIndex fitting = CTTypesetterSuggestLineBreak(typesetter, index, bounds.size.width);
+            if (fitting > 0 && (NSUInteger) fitting < count) {
+                count = fitting;
+                end = index + count;
+            }
+        }
+
+        CTLineRef line = CTTypesetterCreateLine(typesetter, CFRangeMake(index, count));
+        CGFloat ascent = 0, descent = 0, leading = 0;
+        double width = line != NULL ? CTLineGetTypographicBounds(line, &ascent, &descent, &leading) : 0;
+        CTLineTruncationType truncation;
+
+        // a line too wide for an unwrapped layer is cut per truncationMode
+        if (line != NULL && !NS_EXTRA(CATextLayer, self)->_wrapped && width > bounds.size.width && count > 0 &&
+            truncationTypeForMode(NS_EXTRA(CATextLayer, self)->_truncationMode, &truncation)) {
+            NSAttributedString *ellipsis = [[NSAttributedString alloc]
+                    initWithString: @"\u2026"
+                        attributes: [string attributesAtIndex: index effectiveRange: NULL]];
+            CTLineRef token = CTLineCreateWithAttributedString((CFAttributedStringRef) ellipsis);
+            CTLineRef truncated = CTLineCreateTruncatedLine(line, bounds.size.width, truncation, token);
+
+            if (truncated != NULL) {
+                CFRelease(line);
+                line = truncated;
+                width = CTLineGetTypographicBounds(line, NULL, NULL, NULL);
+            }
+            if (token != NULL)
+                CFRelease(token);
+            [ellipsis release];
+        }
+
+        if (line != NULL) {
+            CGFloat x = CGRectGetMinX(bounds);
+            if ([NS_EXTRA(CATextLayer, self)->_alignmentMode isEqualToString: kCAAlignmentRight])
+                x = CGRectGetMaxX(bounds) - width;
+            else if ([NS_EXTRA(CATextLayer, self)->_alignmentMode isEqualToString: kCAAlignmentCenter])
+                x = CGRectGetMinX(bounds) + (bounds.size.width - width) / 2;
+
+            for (id run in (NSArray *) CTLineGetGlyphRuns(line)) {
+                setFillColorFromAttributes(context, (NSDictionary *) CTRunGetAttributes((CTRunRef) run));
+                CGContextSetTextPosition(context, x, top - ascent);
+                CTRunDraw((CTRunRef) run, context, CFRangeMake(0, 0));
+            }
+            CFRelease(line);
+        }
+        top -= ceil(ascent + descent + leading);
+        index = end;
+    }
+
+    CGContextRestoreGState(context);
+    CFRelease(typesetter);
+}
+
 // Lines are laid out from the top of the bounds down, aligned per alignmentMode.
 - (void) drawInContext: (CGContextRef) context {
     [super drawInContext: context];
 
+    if ([NS_EXTRA(CATextLayer, self)->_string isKindOfClass: [NSAttributedString class]]) {
+        [self _drawAttributedString: NS_EXTRA(CATextLayer, self)->_string inContext: context];
+        return;
+    }
+
     NSString *text = nil;
-    if ([NS_EXTRA(CATextLayer, self)->_string isKindOfClass: [NSAttributedString class]])
-        text = [NS_EXTRA(CATextLayer, self)->_string string];
-    else if ([NS_EXTRA(CATextLayer, self)->_string isKindOfClass: [NSString class]])
+    if ([NS_EXTRA(CATextLayer, self)->_string isKindOfClass: [NSString class]])
         text = NS_EXTRA(CATextLayer, self)->_string;
     if ([text length] == 0 || NS_EXTRA(CATextLayer, self)->_fontSize <= 0 || NS_EXTRA(CATextLayer, self)->_foregroundColor == NULL)
         return;

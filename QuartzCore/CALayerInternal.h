@@ -47,6 +47,8 @@
 // layer's own coordinates. A CALayerHost draws the hosted context's frame
 // instead, at that frame's size, where the hosted tree lies.
 - (id) _contentsForRendering: (CGRect *) rect;
+// The part of the layer's coordinate space that -drawInContext: draws in; the bounds unless a subclass draws outside of them.
+- (CGRect) _drawingRectForBounds: (CGRect) bounds;
 // YES for a layer whose content is its own state (a path), which a delegate's
 // -displayLayer: must not replace.
 - (BOOL) _drawsOwnContent;

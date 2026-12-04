@@ -48,6 +48,7 @@ CA_EXPORT CAShapeLayerLineCap const kCALineCapSquare NS_SWIFT_NAME(CAShapeLayerL
         NSString *_lineCap;
         NSString *_lineJoin;
         CGFloat _lineDashPhase;
+        CGRect _drawnRect; // what the contents cover when that is not the bounds
         NSArray *_lineDashPattern;
     NS_SIDE_IVARS_END(CAShapeLayer)
 }

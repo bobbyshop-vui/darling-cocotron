@@ -4905,17 +4905,6 @@ static NSMutableArray *installedViewLayoutGuides(NSView *view, BOOL create) {
     // no alternative frame to switch to.
 }
 
-
-
-
-
-- (CGFloat) _backingScaleFactor {
-    CGFloat scale = 1.0;
-    if (_window != nil)
-        scale = [_window userSpaceScaleFactor];
-    return scale > 0.0 ? scale : 1.0;
-}
-
 - (BOOL) _hasActiveAppearanceIgnoringKeyFocus {
     NSWindow *window = [self window];
     return window == nil || [window isMainWindow] || [window isKeyWindow];

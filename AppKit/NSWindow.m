@@ -5954,19 +5954,6 @@ static inline NSRect scaleWindowRect(NSRect rect, CGFloat scale) {
     }
 }
 
-- (void) _selectTabAtOffset: (NSInteger) offset {
-    NSArray *windows = [[self tabGroup] windows];
-    NSUInteger count = [windows count];
-    if (count < 2)
-        return;
-    NSUInteger index = [windows indexOfObjectIdenticalTo: self];
-    if (index == NSNotFound)
-        return;
-    index = (index + count + offset) % count;
-    [[self tabGroup] setSelectedWindow: [windows objectAtIndex: index]];
-}
-
-
 - (void) mergeAllWindows: (id) sender {
     NSWindowTabGroup *group = [self tabGroup];
     NSString *identifier = [self tabbingIdentifier];

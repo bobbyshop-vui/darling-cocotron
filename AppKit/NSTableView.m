@@ -1833,7 +1833,7 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
                               row: (NSInteger) row
 {
     NSTableColumn *column = [_tableColumns objectAtIndex: columnNumber];
-    NSCell *dataCell = [column dataCellForRow: row];
+    NSCell *dataCell = [self _dataCellForTableColumn: column row: row];
 
     [dataCell setControlView: self];
     id value = [self dataSourceObjectValueForTableColumn: column row: row];
@@ -2611,7 +2611,8 @@ static void fillBackgroundRect(NSColor *color, NSRect rect) {
     NSInteger clickedColumn = NS_EXTRA(NSTableView, self)->_clickedColumn;
     NSTableColumn *clickedColumnObject = clickedColumn >= 0 ? [_tableColumns objectAtIndex: clickedColumn] : nil;
 
-    NSCell *clickedCell = [clickedColumnObject dataCellForRow: NS_EXTRA(NSTableView, self)->_clickedRow];
+    NSCell *clickedCell = [self _dataCellForTableColumn: clickedColumnObject
+                                                    row: NS_EXTRA(NSTableView, self)->_clickedRow];
 
     [clickedCell setControlView: self];
 
@@ -2881,7 +2882,7 @@ static void fillBackgroundRect(NSColor *color, NSRect rect) {
     CGFloat minWidth = 0.0, width;
 
     for (i = 0; i < numberOfRows; ++i) {
-        NSCell *dataCell = [column dataCellForRow: i];
+        NSCell *dataCell = [self _dataCellForTableColumn: column row: i];
 
         [dataCell setControlView: self];
         [dataCell setObjectValue:

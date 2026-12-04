@@ -281,6 +281,48 @@ static void replaceColor(CGColorRef *slot, CGColorRef value) {
     return YES;
 }
 
+// A shape shows whole, also where it lies outside of the bounds: a shape layer often has no size at all.
+- (CGRect) _drawingRectForBounds: (CGRect) bounds {
+    static const CGFloat limit = 8192;
+
+    if (NS_EXTRA(CAShapeLayer, self)->_path == NULL)
+        return bounds;
+
+    CGRect shape = CGPathGetBoundingBox(NS_EXTRA(CAShapeLayer, self)->_path);
+    if (CGRectIsNull(shape) || CGRectIsInfinite(shape))
+        return bounds;
+    if (NS_EXTRA(CAShapeLayer, self)->_strokeColor != NULL) {
+        CGFloat outset = NS_EXTRA(CAShapeLayer, self)->_lineWidth;
+
+        if ([NS_EXTRA(CAShapeLayer, self)->_lineJoin isEqualToString: kCALineJoinMiter])
+            outset = MAX(outset, outset * NS_EXTRA(CAShapeLayer, self)->_miterLimit / 2);
+        shape = CGRectInset(shape, -outset, -outset);
+    }
+    if (CGRectContainsRect(bounds, shape))
+        return bounds;
+
+    shape = CGRectIntersection(shape, CGRectMake(-limit, -limit, 2 * limit, 2 * limit));
+    return CGRectIsEmpty(shape) ? bounds : CGRectIntegral(shape);
+}
+
+- (void) display {
+    CGRect bounds = [self bounds];
+    CGRect drawn = [self _drawingRectForBounds: bounds];
+
+    NS_EXTRA(CAShapeLayer, self)->_drawnRect = CGRectEqualToRect(drawn, bounds) ? CGRectZero : drawn;
+    [super display];
+}
+
+- (id) _contentsForRendering: (CGRect *) rect {
+    id contents = [super _contentsForRendering: rect];
+    CGRect drawn = NS_EXTRA(CAShapeLayer, self)->_drawnRect;
+    CGPoint origin = [self bounds].origin;
+
+    if (contents != nil && !CGRectIsEmpty(drawn))
+        *rect = CGRectMake(drawn.origin.x - origin.x, drawn.origin.y - origin.y, drawn.size.width, drawn.size.height);
+    return contents;
+}
+
 // The path is in layer coordinates. Fill first, then stroke on top.
 - (void) drawInContext: (CGContextRef) context {
     [super drawInContext: context];

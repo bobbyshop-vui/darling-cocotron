@@ -21,6 +21,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import "NSDelegateNotifications.h"
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSComboBox.h>
+#import <AppKit/NSObject+BindingSupport.h>
 #import <AppKit/NSComboBoxCell.h>
 #import <AppKit/NSTextView.h>
 
@@ -127,6 +128,29 @@ NSString *const NSComboBoxWillPopUpNotification =
 
 - (NSInteger) numberOfItems {
     return [[self cell] numberOfItems];
+}
+
+// The content and contentValues bindings, reached through key-value coding. The values are what the list shows; the
+// content objects stand for them when only the content is bound.
+- (id) _contentValues {
+    return [self objectValues];
+}
+
+- (void) _setContentValues: (id) values {
+    if ([self usesDataSource])
+        return;
+    [self removeAllItems];
+    if ([values isKindOfClass: [NSArray class]])
+        [self addItemsWithObjectValues: values];
+}
+
+- (id) _content {
+    return [self objectValues];
+}
+
+- (void) _setContent: (id) content {
+    if ([self _binderForBinding: @"contentValues"] == nil)
+        [self _setContentValues: content];
 }
 
 - (NSArray *) objectValues {

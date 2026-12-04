@@ -469,7 +469,7 @@ static inline id childOfItemAtIndex(NSOutlineView *self, id item,
               numberOfRows = [self numberOfRows];
 
     for (; i < numberOfRows; i++) {
-        NSCell *dataCell = [column dataCellForRow: i];
+        NSCell *dataCell = [self _dataCellForTableColumn: column row: i];
         id item = [self itemAtRow: i];
         NSInteger level = [self levelForItem: item];
 
@@ -960,7 +960,7 @@ static void loadItemIntoMapTables(NSOutlineView *self, id item,
     NSTableColumn *tableColumn = [_tableColumns objectAtIndex: column];
 
     if (tableColumn == _outlineTableColumn) {
-        NSCell *dataCell = [tableColumn dataCellForRow: row];
+        NSCell *dataCell = [self _dataCellForTableColumn: tableColumn row: row];
         CGFloat indentPixels = [self levelForRow: row] * NS_EXTRA(NSOutlineView, self)->_indentationPerLevel;
         CGFloat cellWidth;
 
@@ -1538,63 +1538,9 @@ static void loadItemIntoMapTables(NSOutlineView *self, id item,
     return cell != nil ? cell : [column dataCellForRow: row];
 }
 
-- (BOOL) _isViewBased {
-    return [_delegate respondsToSelector: @selector
-                      (outlineView:viewForTableColumn:item:)];
-}
-
-- (id) _rowViewItemAtRow: (NSInteger) row {
-    return row < [self numberOfRows] ? [self itemAtRow: row] : nil;
-}
-
-- (NSInteger) _rowOfRowViewItem: (id) item {
-    if ([self numberOfRows] == 0)
-        return -1;
-    NSInteger row = [self rowForItem: item];
-    return [self itemAtRow: row] == item ? row : -1;
-}
-
-- (NSView *) _delegateViewForTableColumn: (NSTableColumn *) column
-                                     row: (NSInteger) row
-{
-    return [_delegate outlineView: self
-               viewForTableColumn: column
-                             item: [self itemAtRow: row]];
-}
-
 - (BOOL) _delegateIsGroupRow: (NSInteger) row {
     return [_delegate respondsToSelector: @selector(outlineView:isGroupItem:)] &&
            [_delegate outlineView: self isGroupItem: [self itemAtRow: row]];
-}
-
-- (NSRect) _frameOfDisclosureMarkerAtRow: (NSInteger) row {
-    id item = [self itemAtRow: row];
-
-    if (item == nil || ![self isExpandable: item])
-        return NSZeroRect;
-    if ([_delegate respondsToSelector: @selector(outlineView:
-                                               shouldShowOutlineCellForItem:)] &&
-        ![_delegate outlineView: self shouldShowOutlineCellForItem: item])
-        return NSZeroRect;
-    return [self frameOfOutlineCellAtRow: row];
-}
-
-- (void) _drawDisclosureMarkerAtRow: (NSInteger) row
-                             inRect: (NSRect) rect
-                             ofView: (NSView *) view
-{
-    id item = [self itemAtRow: row];
-    if (item == nil)
-        return;
-    [_markerCell setState: isItemExpanded(self, item) ? NSOnState : NSOffState];
-    if ([_delegate respondsToSelector: @selector
-                   (outlineView:willDisplayOutlineCell:forTableColumn:item:)])
-        [_delegate outlineView: self
-                willDisplayOutlineCell: _markerCell
-                        forTableColumn: _outlineTableColumn
-                                  item: item];
-    [_markerCell setControlView: self];
-    [_markerCell drawWithFrame: rect inView: view];
 }
 
 @end

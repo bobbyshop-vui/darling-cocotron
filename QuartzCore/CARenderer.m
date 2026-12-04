@@ -1716,6 +1716,13 @@ static CGRect drawnExtentOfLayer(CALayer *layer, CATransform3D superlayerToRoot,
     if (layer.masksToBounds)
         return extent;
 
+    CGRect drawn = [layer _drawingRectForBounds: bounds];
+    if (!CGRectEqualToRect(drawn, bounds)) {
+        drawn.origin.x -= bounds.origin.x;
+        drawn.origin.y -= bounds.origin.y;
+        extent = unionOfRects(extent, boundingBoxOfTransformedRect(drawn, toRoot));
+    }
+
     // Sublayers are positioned relative to the bounds origin, and the
     // sublayer transform applies about the anchor point, as in -_renderLayer:.
     CATransform3D sublayers = CATransform3DMakeTranslation(-bounds.origin.x, -bounds.origin.y, 0);

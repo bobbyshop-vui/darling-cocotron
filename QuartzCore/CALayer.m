@@ -112,6 +112,10 @@ NSString *const CAToneMapModeIfSupported = @"ifSupported";
     [NS_EXTRA(CALayer, self)->_context startTimerIfNeeded];
 }
 
+- (CGRect) _drawingRectForBounds: (CGRect) bounds {
+    return bounds;
+}
+
 - (id) _contentsForRendering: (CGRect *) rect {
     return [self contents];
 }
@@ -1538,8 +1542,9 @@ static void replaceColor(CGColorRef *slot, CGColorRef value) {
         return;
     }
 
-    size_t width = (size_t) ceil(MAX(NS_EXTRA(CALayer, self)->_bounds.size.width, 0));
-    size_t height = (size_t) ceil(MAX(NS_EXTRA(CALayer, self)->_bounds.size.height, 0));
+    CGRect drawn = [self _drawingRectForBounds: NS_EXTRA(CALayer, self)->_bounds];
+    size_t width = (size_t) ceil(MAX(drawn.size.width, 0));
+    size_t height = (size_t) ceil(MAX(drawn.size.height, 0));
     if (width == 0 || height == 0) {
         [self setContents: nil];
         return;
@@ -1560,7 +1565,7 @@ static void replaceColor(CGColorRef *slot, CGColorRef value) {
         CGContextTranslateCTM(context, 0, height);
         CGContextScaleCTM(context, 1, -1);
     }
-    CGContextTranslateCTM(context, -NS_EXTRA(CALayer, self)->_bounds.origin.x, -NS_EXTRA(CALayer, self)->_bounds.origin.y);
+    CGContextTranslateCTM(context, -drawn.origin.x, -drawn.origin.y);
     [self drawInContext: context];
 
     CGImageRef image = CGBitmapContextCreateImage(context);

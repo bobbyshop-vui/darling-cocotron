@@ -1902,28 +1902,6 @@ static BOOL blockTakesOneBOOL(const char *signature) {
     completionHandler(nil, [NSError errorWithDomain: NSCocoaErrorDomain code: NSFeatureUnsupportedError userInfo: nil]);
 }
 
-
-// Subclasses override these three to hear about changes, Xcode's among them.
-- (void) _changeWasUndone: (NSNotification *) note {
-    [self updateChangeCount: NSChangeUndone];
-}
-
-- (void) _changeWasRedone: (NSNotification *) note {
-    [self updateChangeCount: NSChangeRedone];
-}
-
-// Only closing an outermost group that isn't empty makes a change.
-- (void) _changeWasDone: (NSNotification *) note {
-    NSUndoManager *undoManager = [note object];
-
-    if ([undoManager isUndoing] || [undoManager isRedoing] ||
-        [undoManager groupingLevel] > 1 ||
-        [[[note userInfo] objectForKey: @"NSUndoManagerGroupIsEmpty"]
-                boolValue])
-        return;
-    [self updateChangeCount: NSChangeDone];
-}
-
 + (BOOL) autosavesInPlace {
     return NO;
 }
@@ -1952,12 +1930,6 @@ static BOOL blockTakesOneBOOL(const char *signature) {
     NSString *name = [[path lastPathComponent] stringByAppendingString: @"~"];
     return [NSURL fileURLWithPath: [[path stringByDeletingLastPathComponent]
                                           stringByAppendingPathComponent: name]];
-}
-
-
-
-- (void) _runBlockOnMainThread: (void (^)(void)) block {
-    block();
 }
 
 - (id) handleCloseScriptCommand: (id) command {

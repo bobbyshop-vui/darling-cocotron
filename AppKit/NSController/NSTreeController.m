@@ -403,14 +403,6 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     return [[self selectedNodes] valueForKey: @"representedObject"];
 }
 
-- (void) _treeControllerDefaults {
-    _avoidsEmptySelection = YES;
-    if (_sortDescriptors == nil)
-        _sortDescriptors = [[NSArray alloc] init];
-    if (_selectionIndexPaths == nil)
-        _selectionIndexPaths = [[NSArray alloc] init];
-}
-
 - (NSArray *) _arrange: (NSArray *) objects {
     if (objects == nil)
         return [NSArray array];
