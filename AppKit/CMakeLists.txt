@@ -638,6 +638,16 @@ set(AppKit_resources
 
 	NSApplicationIcon.tiff NSSystemInfoPanel/NSApplicationIcon.tiff
 
+	NSAdvanced.pdf NSAdvanced.pdf
+	NSInfo.pdf NSInfo.pdf
+	NSPreferencesGeneral.pdf NSPreferencesGeneral.pdf
+	NSUser.pdf NSUser.pdf
+	NSUserAccounts.pdf NSUser.pdf
+	# pictures of preference panes that have no constant for their name
+	NSFontAndColor.tiff NSToolbar.subproj/NSToolbarShowFontsItem.tiff
+	NSGeneralPreferences.pdf NSPreferencesGeneral.pdf
+	NSKEXT.pdf NSAdvanced.pdf
+
 	NSComputer.png SystemImages/NSComputer.png
 	NSDiskImage.png SystemImages/NSDiskImage.png
 	NSMultipleDocuments.png SystemImages/NSMultipleDocuments.png

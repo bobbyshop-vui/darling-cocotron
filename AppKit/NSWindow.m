@@ -2820,6 +2820,16 @@ static NSRect constrainRectToScreen(NSRect rect, NSScreen *screen) {
 }
 
 - (BOOL) makeFirstResponder: (NSResponder *) responder {
+    // QUIRK: a view that is not in this window can't be its first responder, because the window doesn't retain it:
+    // AppKit logs this and makes the window its own first responder. Not documented. Evidence: the message, quoted
+    // in public bug reports.
+    if ([responder isKindOfClass: [NSView class]] && [(NSView *) responder window] != self) {
+        NSLog(@"ERROR: Setting %@ as the first responder for window %@, but it is in a different window (%@)! This "
+              @"would eventually crash when the view is freed. The first responder will be set to nil.",
+              responder, self, [(NSView *) responder window]);
+        responder = nil;
+    }
+
     // without a responder the window becomes its own first responder
     if (responder == nil)
         responder = self;

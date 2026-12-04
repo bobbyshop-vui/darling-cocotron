@@ -306,24 +306,4 @@ static NSOpenPanel *_newPanel = nil;
     [pool release];
 }
 
-- (void) _setSelectedURLs: (NSArray *) urls {
-    NSMutableArray *paths = [NSMutableArray arrayWithCapacity: [urls count]];
-    for (NSURL *url in urls)
-        [paths addObject: [url path]];
-    [super _setFilename: [paths objectAtIndex: 0]];
-    @synchronized(self) {
-        [_filenames release];
-        _filenames = [paths copy];
-    }
-}
-
-- (void) _prepareOutline {
-    // A new run starts without the previous run's selection.
-    @synchronized(self) {
-        [_filenames release];
-        _filenames = [NSArray new];
-    }
-    [super _prepareOutline];
-}
-
 @end

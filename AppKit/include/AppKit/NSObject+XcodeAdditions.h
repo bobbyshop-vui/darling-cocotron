@@ -31,8 +31,6 @@
 - (BOOL) accessibilityNotifiesWhenDestroyed;
 
 // Scripting
-- (BOOL) application: (NSApplication *) sender
-        delegateHandlesKey: (NSString *) key;
 - (id) newScriptingObjectOfClass: (Class) objectClass
                   forValueForKey: (NSString *) key
                withContentsValue: (id) contentsValue
@@ -66,43 +64,7 @@
                        contextInfo: (void *) contextInfo;
 - (BOOL) commitEditingAndReturnError: (NSError **) error;
 - (void) discardEditing;
-- (void) objectDidBeginEditing: (id) editor;
-- (void) objectDidEndEditing: (id) editor;
 
-// Responder / delegate informal protocols
-- (void) changeColor: (id) sender;
-- (void) changeFont: (id) sender;
-- (void) controlTextDidBeginEditing: (NSNotification *) note;
-- (void) controlTextDidChange: (NSNotification *) note;
-- (void) controlTextDidEndEditing: (NSNotification *) note;
-- (void) textStorageDidProcessEditing: (NSNotification *) note;
-- (BOOL) validateMenuItem: (NSMenuItem *) item;
-- (BOOL) validateToolbarItem: (NSToolbarItem *) item;
 - (void) prepareForInterfaceBuilder;
-
-// Dragging source informal protocol
-- (NSDragOperation) draggingSourceOperationMaskForLocal: (BOOL) flag;
-- (BOOL) ignoreModifierKeysWhileDragging;
-- (void) draggedImage: (NSImage *) image beganAt: (NSPoint) point;
-- (void) draggedImage: (NSImage *) image movedTo: (NSPoint) point;
-- (void) draggedImage: (NSImage *) image
-              endedAt: (NSPoint) point
-            operation: (NSDragOperation) operation;
-- (void) draggedImage: (NSImage *) image
-              endedAt: (NSPoint) point
-            deposited: (BOOL) flag;
-- (NSArray *) namesOfPromisedFilesDroppedAtDestination: (NSURL *) destination;
-
-// Pasteboard owner / layer / tooltip
-- (void) pasteboard: (NSPasteboard *) sender
-        provideDataForType: (NSString *) type;
-- (void) pasteboardChangedOwner: (NSPasteboard *) sender;
-- (BOOL) layer: (id) layer
-        shouldInheritContentsScale: (CGFloat) newScale
-                        fromWindow: (NSWindow *) window;
-- (NSString *) view: (NSView *) view
-        stringForToolTip: (NSInteger) tag
-                   point: (NSPoint) point
-                userData: (void *) data;
 
 @end

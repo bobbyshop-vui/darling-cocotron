@@ -63,6 +63,7 @@ extern NSSize _NSToolbarIconSizeSmall;
 @interface NSToolbar (private)
 - (NSView *) _view;
 - (void) itemSizeDidChange;
+- (void) _itemViewIntrinsicSizeDidChange: (NSToolbarItem *) item;
 - (NSDictionary *) _labelAttributes;
 - (NSDictionary *) _labelAttributesForSizeMode: (NSToolbarSizeMode) sizeMode;
 @end
@@ -428,15 +429,23 @@ static NSView *copyToolbarItemView(NSView *view) {
 }
 
 - (void) setMinSize: (NSSize) size {
+    BOOL changed = !NSEqualSizes(size, NS_EXTRA(NSToolbarItem, self)->_minSize);
+
     NS_EXTRA(NSToolbarItem, self)->_minSize = size;
     NS_EXTRA(NSToolbarItem, self)->_hasExplicitSizes = YES;
     [self _didChange];
+    if (changed)
+        [NS_EXTRA(NSToolbarItem, self)->_toolbar _itemViewIntrinsicSizeDidChange: self];
 }
 
 - (void) setMaxSize: (NSSize) size {
+    BOOL changed = !NSEqualSizes(size, NS_EXTRA(NSToolbarItem, self)->_maxSize);
+
     NS_EXTRA(NSToolbarItem, self)->_maxSize = size;
     NS_EXTRA(NSToolbarItem, self)->_hasExplicitSizes = YES;
     [self _didChange];
+    if (changed)
+        [NS_EXTRA(NSToolbarItem, self)->_toolbar _itemViewIntrinsicSizeDidChange: self];
 }
 
 - (void) setVisibilityPriority: (NSInteger) value {
@@ -569,6 +578,18 @@ static NSView *copyToolbarItemView(NSView *view) {
     NS_EXTRA(NSToolbarItem, self)->_toolTip = tip;
 }
 
+// QUIRK: the items of a toolbar that can be selected are not subject to -validateUserInterfaceItem:. Not documented.
+// Evidence: the items of the Preferences window of Xcode 10 can be chosen on macOS 10.14, and the controller they
+// belong to refuses their action there.
+- (BOOL) _isSelectable {
+    NSToolbar *toolbar = NS_EXTRA(NSToolbarItem, self)->_toolbar;
+    id delegate = [toolbar delegate];
+
+    return [delegate respondsToSelector: @selector(toolbarSelectableItemIdentifiers:)] &&
+           [[delegate toolbarSelectableItemIdentifiers: toolbar]
+                   containsObject: NS_EXTRA(NSToolbarItem, self)->_itemIdentifier];
+}
+
 - (void) validate {
     BOOL enabled = NO;
 
@@ -586,7 +607,8 @@ static NSView *copyToolbarItemView(NSView *view) {
     } else if ([target respondsToSelector: @selector(validateToolbarItem:)]) {
         enabled = [target validateToolbarItem: self];
     } else if ([target respondsToSelector: @selector
-                       (validateUserInterfaceItem:)]) { // New validation scheme
+                       (validateUserInterfaceItem:)] &&
+               ![self _isSelectable]) { // New validation scheme
         enabled = [target validateUserInterfaceItem: self];
     } else {
         enabled = YES;

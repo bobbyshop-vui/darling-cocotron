@@ -810,42 +810,6 @@ static NSString *extensionForAllowedType(NSString *type) {
     [pool release];
 }
 
-// Creates a panel of this class with the Finder-style browser (the nib's
-// outline view only showed a tree from "/", had no name field to save with
-// and couldn't create folders).
-
-
-- (void) awakeFromNib {
-    [super awakeFromNib];
-    id dataSource = [_outlineView dataSource];
-    if ([dataSource isKindOfClass: [_NSFileSystemDataSource class]])
-        [dataSource setPanel: self];
-    [_outlineView setTarget: self];
-    [_outlineView setDoubleAction: @selector(_doubleClick:)];
-}
-
-- (void) _doubleClick: (id) sender {
-    NSInteger row = [_outlineView clickedRow];
-    if (row < 0)
-        return;
-    id item = [_outlineView itemAtRow: row];
-    _NSFileSystemDataSource *dataSource = [_outlineView dataSource];
-    if (![dataSource isKindOfClass: [_NSFileSystemDataSource class]])
-        return;
-    // Folders expand/collapse on their own, everything else is chosen.
-    if ([_outlineView isExpandable: item])
-        return;
-    if ([dataSource isEnabledItem: item])
-        [self _selectFile: sender];
-}
-
-
-- (void) _setSelectedURLs: (NSArray *) urls {
-    [self _setFilename: [[urls objectAtIndex: 0] path]];
-}
-
-
-
 - (void) validateVisibleColumns {
 }
 
@@ -854,8 +818,6 @@ static NSString *extensionForAllowedType(NSString *type) {
     if (responder != self && [responder respondsToSelector: @selector(selectText:)])
         [responder selectText: sender];
 }
-
-
 
 - (BOOL) allowsOtherFileTypes {
     return _allowsOtherFileTypes;

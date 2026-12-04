@@ -17,12 +17,6 @@ static NSString *XcodePlaceholderKey(Class cls, id marker, NSString *binding) {
                                        binding, marker];
 }
 
-static BOOL XcodeValidateUIItem(id target, id item) {
-    SEL sel = NSSelectorFromString(@"validateUserInterfaceItem:");
-    BOOL (*send)(id, SEL, id) = (BOOL(*)(id, SEL, id))[target methodForSelector: sel];
-    return send(target, sel, item);
-}
-
 @implementation NSObject (XcodeAdditions)
 
 #pragma mark Bindings
@@ -116,12 +110,6 @@ static BOOL XcodeValidateUIItem(id target, id item) {
 
 #pragma mark Scripting
 
-- (BOOL) application: (NSApplication *) sender
-        delegateHandlesKey: (NSString *) key
-{
-    return NO;
-}
-
 - (id) newScriptingObjectOfClass: (Class) objectClass
                   forValueForKey: (NSString *) key
                withContentsValue: (id) contentsValue
@@ -198,121 +186,9 @@ static BOOL XcodeValidateUIItem(id target, id item) {
 - (void) discardEditing {
 }
 
-- (void) objectDidBeginEditing: (id) editor {
-}
-
-- (void) objectDidEndEditing: (id) editor {
-}
-
-#pragma mark Responder and delegate informal protocols
-
-// Responder-chain actions: forward along the chain so that adding them to
-// NSObject does not stop -targetForAction: at the first responder.
-- (void) changeColor: (id) sender {
-    if ([self isKindOfClass: [NSResponder class]]) {
-        NSResponder *next = [(NSResponder *) self nextResponder];
-        if (next != nil)
-            [next changeColor: sender];
-    }
-}
-
-- (void) changeFont: (id) sender {
-    if ([self isKindOfClass: [NSResponder class]]) {
-        NSResponder *next = [(NSResponder *) self nextResponder];
-        if (next != nil)
-            [next changeFont: sender];
-    }
-}
-
-- (void) controlTextDidBeginEditing: (NSNotification *) note {
-}
-
-- (void) controlTextDidChange: (NSNotification *) note {
-}
-
-- (void) controlTextDidEndEditing: (NSNotification *) note {
-}
-
-- (void) textStorageDidProcessEditing: (NSNotification *) note {
-}
-
-- (BOOL) validateMenuItem: (NSMenuItem *) item {
-    if ([self respondsToSelector: @selector(validateUserInterfaceItem:)])
-        return XcodeValidateUIItem(self, item);
-    return YES;
-}
-
-- (BOOL) validateToolbarItem: (NSToolbarItem *) item {
-    if ([self respondsToSelector: @selector(validateUserInterfaceItem:)])
-        return XcodeValidateUIItem(self, item);
-    return YES;
-}
+#pragma mark Interface Builder
 
 - (void) prepareForInterfaceBuilder {
-}
-
-#pragma mark Dragging source
-
-- (NSDragOperation) draggingSourceOperationMaskForLocal: (BOOL) flag {
-    return NSDragOperationCopy | NSDragOperationLink | NSDragOperationGeneric |
-           NSDragOperationPrivate;
-}
-
-- (BOOL) ignoreModifierKeysWhileDragging {
-    return NO;
-}
-
-- (void) draggedImage: (NSImage *) image beganAt: (NSPoint) point {
-}
-
-- (void) draggedImage: (NSImage *) image movedTo: (NSPoint) point {
-}
-
-- (void) draggedImage: (NSImage *) image
-              endedAt: (NSPoint) point
-            operation: (NSDragOperation) operation
-{
-    // The deprecated deposited: variant is the older form of this callback.
-    [self draggedImage: image
-               endedAt: point
-             deposited: operation != NSDragOperationNone];
-}
-
-- (void) draggedImage: (NSImage *) image
-              endedAt: (NSPoint) point
-            deposited: (BOOL) flag
-{
-}
-
-- (NSArray *) namesOfPromisedFilesDroppedAtDestination: (NSURL *) destination {
-    return nil;
-}
-
-#pragma mark Pasteboard, layer, tooltip
-
-- (void) pasteboard: (NSPasteboard *) sender
-        provideDataForType: (NSString *) type
-{
-}
-
-- (void) pasteboardChangedOwner: (NSPasteboard *) sender {
-}
-
-- (BOOL) layer: (id) layer
-        shouldInheritContentsScale: (CGFloat) newScale
-                        fromWindow: (NSWindow *) window
-{
-    return NO;
-}
-
-- (NSString *) view: (NSView *) view
-        stringForToolTip: (NSInteger) tag
-                   point: (NSPoint) point
-                userData: (void *) data
-{
-    if ([self isKindOfClass: [NSString class]])
-        return (NSString *) self;
-    return @"";
 }
 
 @end

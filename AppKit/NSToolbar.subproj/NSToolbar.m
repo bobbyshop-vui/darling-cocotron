@@ -625,6 +625,7 @@ static BOOL isStandardItemIdentifier(NSString *identifier) {
     identifier = [identifier copy];
     [NS_EXTRA(NSToolbar, self)->_centeredItemIdentifier release];
     NS_EXTRA(NSToolbar, self)->_centeredItemIdentifier = identifier;
+    [_view layoutViews];
 }
 
 - (NSSet<NSToolbarItemIdentifier> *) centeredItemIdentifiers {
@@ -636,6 +637,7 @@ static BOOL isStandardItemIdentifier(NSString *identifier) {
     identifiers = [identifiers copy];
     [NS_EXTRA(NSToolbar, self)->_centeredItemIdentifiers release];
     NS_EXTRA(NSToolbar, self)->_centeredItemIdentifiers = identifiers;
+    [_view layoutViews];
 }
 
 - (void) removeItemWithItemIdentifier: (NSToolbarItemIdentifier) identifier {

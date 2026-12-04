@@ -13,7 +13,6 @@
 - (NSTouchBar *) touchBar;
 - (void) setTouchBar: (NSTouchBar *) touchBar;
 
-- (BOOL) validateUserInterfaceItem: (id<NSValidatedUserInterfaceItem>) item;
 
 - (instancetype) animator;
 - (NSDictionary<NSString *, id> *) animations;

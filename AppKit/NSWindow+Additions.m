@@ -102,4 +102,10 @@ static char NSWindowPerformingRestorationKey;
     return (_styleMask & NSWindowStyleMaskResizable) != 0;
 }
 
+- (BOOL) validateUserInterfaceItem: (id<NSValidatedUserInterfaceItem>) item {
+    SEL action = [item action];
+
+    return action != NULL && [self respondsToSelector: action];
+}
+
 @end

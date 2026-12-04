@@ -71,4 +71,10 @@ static NSRange NSTextViewXcodeClampedRange(NSRange range, NSUInteger length) {
 			: NSDragOperationEvery;
 }
 
+- (BOOL) validateUserInterfaceItem: (id<NSValidatedUserInterfaceItem>) item {
+    SEL action = [item action];
+
+    return action != NULL && [self respondsToSelector: action];
+}
+
 @end

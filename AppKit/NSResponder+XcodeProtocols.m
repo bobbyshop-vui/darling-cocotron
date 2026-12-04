@@ -82,15 +82,6 @@ static NSAppearance *NSResponderXcodeInheritedAppearance(id object) {
     return NSResponderXcodeInheritedAppearance(self);
 }
 
-- (BOOL) validateUserInterfaceItem: (id<NSValidatedUserInterfaceItem>) item {
-    if (item == nil) {
-        return NO;
-    }
-
-    SEL action = [item action];
-    return action != NULL && [self respondsToSelector: action];
-}
-
 - (instancetype) animator {
     return self;
 }

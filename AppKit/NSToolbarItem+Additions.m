@@ -5,7 +5,7 @@
 
 static char NSToolbarItemWantsToBeCenteredKey;
 
-// Recorded only: the toolbar does not center items.
+// Private API of macOS 10.14: the toolbar keeps the item in its middle.
 - (BOOL) wantsToBeCentered {
     return [objc_getAssociatedObject(self, &NSToolbarItemWantsToBeCenteredKey) boolValue];
 }

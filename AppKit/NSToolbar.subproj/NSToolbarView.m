@@ -55,6 +55,10 @@ NSString *const _NSToolbarItemIdentifierPboardType = @"NSToolbarItemIdentifierPb
 - (void) drawInRect: (NSRect) rect;
 @end
 
+@interface NSToolbarItem (Centering)
+- (BOOL) wantsToBeCentered;
+@end
+
 @implementation NSToolbarView
 
 // The class has its own method, so that an application that replaces it changes
@@ -248,6 +252,49 @@ NSString *const _NSToolbarItemIdentifierPboardType = @"NSToolbarItemIdentifierPb
                                    resultHeight)];
     }
 
+    // One item can ask for the middle of the toolbar. The flexible spaces on both sides then make up for the
+    // difference. It stays where it is when the items on one side need more room than that leaves them.
+    NSUInteger centered = NSNotFound;
+    for (NSUInteger i = 0; i < count; i++) {
+        if (visible[i] && ([items[i] wantsToBeCentered] ||
+                           [[items[i] itemIdentifier] isEqualToString: [_toolbar centeredItemIdentifier]] ||
+                           [[_toolbar centeredItemIdentifiers] containsObject: [items[i] itemIdentifier]]))
+            centered = i;
+    }
+
+    CGFloat centeredX = 0;
+    if (centered != NSNotFound) {
+        CGFloat before = leftMargin, after = rightMargin + (_overflow ? overflowSize.width : 0);
+        NSUInteger flexibleBefore = 0, flexibleAfter = 0;
+
+        for (NSUInteger i = 0; i < count; i++) {
+            if (!visible[i] || i == centered)
+                continue;
+            CGFloat width = isFlexible[i] ? 0 : frames[i].size.width;
+            if (i < centered) {
+                before += width;
+                flexibleBefore += isFlexible[i];
+            } else {
+                after += width;
+                flexibleAfter += isFlexible[i];
+            }
+        }
+
+        centeredX = floor((desiredWidth - frames[centered].size.width) / 2);
+        CGFloat spareBefore = centeredX - before;
+        CGFloat spareAfter = desiredWidth - after - centeredX - frames[centered].size.width;
+
+        if (spareBefore < 0 || spareAfter < 0) {
+            centered = NSNotFound;
+        } else {
+            for (NSUInteger i = 0; i < count; i++) {
+                if (isFlexible[i])
+                    frames[i].size.width =
+                            floor(i < centered ? spareBefore / flexibleBefore : spareAfter / flexibleAfter);
+            }
+        }
+    }
+
     CGFloat x = leftMargin;
     CGFloat barHeight = setFrame ? resultHeight : NSHeight([self bounds]);
 
@@ -256,6 +303,8 @@ NSString *const _NSToolbarItemIdentifierPboardType = @"NSToolbarItemIdentifierPb
         if (!visible[i]) {
             [[item _enclosingView] removeFromSuperview];
         } else {
+            if (i == centered)
+                x = centeredX;
             frames[i].origin.x = x;
             // Items lower than the toolbar are centred vertically in it, like their views.
             frames[i].origin.y = floor((barHeight - frames[i].size.height) / 2);
