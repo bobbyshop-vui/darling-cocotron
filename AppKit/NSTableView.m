@@ -1027,6 +1027,9 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
 - (void) setSelectionHighlightStyle: (NSTableViewSelectionHighlightStyle) value
 {
     NS_EXTRA(NSTableView, self)->_selectionHighlightStyle = value;
+    // A source list has a background of its own.
+    if (value == NSTableViewSelectionHighlightStyleSourceList)
+        [self setBackgroundColor: [NSColor _sourceListBackgroundColor]];
     [self _syncRowViewsEmphasis];
     [self setNeedsDisplay: YES];
 }

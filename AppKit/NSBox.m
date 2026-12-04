@@ -66,9 +66,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
         NS_EXTRA(NSBox, self)->_titlePosition = [keyed decodeIntForKey: @"NSTitlePosition"];
         _contentViewMargins = [keyed decodeSizeForKey: @"NSOffsets"];
         _titleCell = [[keyed decodeObjectForKey: @"NSTitleCell"] retain];
-        // There is a key NSTransparent, but as far as I can tell it is always
-        // NO
-        NS_EXTRA(NSBox, self)->_isTransparent = [keyed decodeBoolForKey: @"NSFullyTransparent"];
+        // Newer nibs keep the transparent property as NSTransparent.
+        NS_EXTRA(NSBox, self)->_isTransparent = [keyed decodeBoolForKey: @"NSTransparent"] ||
+                                                [keyed decodeBoolForKey: @"NSFullyTransparent"];
 
         [[_subviews lastObject]
                 setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];

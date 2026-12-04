@@ -1923,6 +1923,10 @@ static NSArray *onScreenWindowDescriptions(void) {
 }
 
 - (void) setContentView: (NSView *) view {
+    // Setting the current content view again changes nothing: it stays in the window.
+    if (view == _contentView)
+        return;
+
     view = [view retain];
     // The initializer installs the first content view with its frame set.
     if (_contentView != nil)
@@ -2816,6 +2820,10 @@ static NSRect constrainRectToScreen(NSRect rect, NSScreen *screen) {
 }
 
 - (BOOL) makeFirstResponder: (NSResponder *) responder {
+    // without a responder the window becomes its own first responder
+    if (responder == nil)
+        responder = self;
+
     if (_firstResponder == responder) {
         return YES;
     }

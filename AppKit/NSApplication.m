@@ -2019,6 +2019,24 @@ static BOOL terminateAfterLastWindowClosedSetting(void) {
         if (modifierFlags & (NSCommandKeyMask | NSAlternateKeyMask | NSControlKeyMask))
             if ([self _performKeyEquivalent: event])
                 return;
+
+        // Control also works as the Command key: desktops take many of the combinations with Super, the key that
+        // stands for Command, for themselves.
+        if ((modifierFlags & (NSControlKeyMask | NSCommandKeyMask)) == NSControlKeyMask) {
+            NSEvent *command = [NSEvent keyEventWithType: [event type]
+                                                location: [event locationInWindow]
+                                           modifierFlags: (modifierFlags & ~NSControlKeyMask) | NSCommandKeyMask
+                                               timestamp: [event timestamp]
+                                            windowNumber: [event windowNumber]
+                                                 context: nil
+                                              characters: [event charactersIgnoringModifiers]
+                             charactersIgnoringModifiers: [event charactersIgnoringModifiers]
+                                               isARepeat: [event isARepeat]
+                                                 keyCode: [event keyCode]];
+
+            if ([self _performKeyEquivalent: command])
+                return;
+        }
     }
 
     [[event window] sendEvent: event];

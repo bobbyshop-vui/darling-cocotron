@@ -1555,12 +1555,61 @@ static const CGFloat kImageMargin = 2.;
     }
 }
 
+static NSSize scaledImageSizeInFrameSize(NSSize imageSize, NSSize frameSize,
+                                         NSImageScaling scaling)
+{
+
+    switch (scaling) {
+    case NSImageScaleProportionallyDown: {
+        CGFloat xscale = frameSize.width / imageSize.width;
+        CGFloat yscale = frameSize.height / imageSize.height;
+        CGFloat scale = MIN(1.0, MIN(xscale, yscale));
+
+        imageSize.width *= scale;
+        imageSize.height *= scale;
+
+        return imageSize;
+    }
+
+    case NSImageScaleAxesIndependently:
+        return frameSize;
+
+    case NSImageScaleProportionallyUpOrDown: {
+        CGFloat xscale = frameSize.width / imageSize.width;
+        CGFloat yscale = frameSize.height / imageSize.height;
+        CGFloat scale = MIN(xscale, yscale);
+
+        imageSize.width *= scale;
+        imageSize.height *= scale;
+
+        return imageSize;
+    }
+
+    default:
+    case NSImageScaleNone:
+        return imageSize;
+    }
+}
+
 - (void) drawImage: (NSImage *) image
          withFrame: (NSRect) rect
             inView: (NSView *) controlView
 {
     BOOL enabled = [self isEnabled] ? YES : ![self imageDimsWhenDisabled];
     BOOL mixed = ([self state] == NSMixedState) ? YES : NO;
+    NSString *name = [image name];
+    BOOL isSwitch = [name isEqualToString: @"NSSwitch"] || [name isEqualToString: @"NSHighlightedSwitch"];
+    BOOL isRadio = [name isEqualToString: @"NSRadioButton"] || [name isEqualToString: @"NSHighlightedRadioButton"];
+
+    if (!isSwitch && !isRadio) {
+        // the image keeps the size its scaling gives it in the middle of a larger frame
+        NSSize size = [[controlView graphicsStyle] sizeOfButtonImage: image enabled: enabled mixed: mixed];
+
+        size = scaledImageSizeInFrameSize(size, rect.size, [self imageScaling]);
+        rect.origin.x += floor((rect.size.width - size.width) / 2);
+        rect.origin.y += floor((rect.size.height - size.height) / 2);
+        rect.size = size;
+    }
 
     CGContextRef ctx = [[NSGraphicsContext currentContext] graphicsPort];
     CGContextSaveGState(ctx);
@@ -1569,9 +1618,6 @@ static const CGFloat kImageMargin = 2.;
         CGContextTranslateCTM(ctx, 0, rect.size.height);
         CGContextScaleCTM(ctx, 1, -1);
     }
-    NSString *name = [image name];
-    BOOL isSwitch = [name isEqualToString: @"NSSwitch"] || [name isEqualToString: @"NSHighlightedSwitch"];
-    BOOL isRadio = [name isEqualToString: @"NSRadioButton"] || [name isEqualToString: @"NSHighlightedRadioButton"];
     NSRect local = NSMakeRect(0, 0, rect.size.width, rect.size.height);
 
     if (isSwitch || isRadio) {
@@ -1696,41 +1742,6 @@ static const CGFloat kImageMargin = 2.;
 }
 
 // This function is duplicated in NSImageCell, consolidate
-static NSSize scaledImageSizeInFrameSize(NSSize imageSize, NSSize frameSize,
-                                         NSImageScaling scaling)
-{
-
-    switch (scaling) {
-    case NSImageScaleProportionallyDown: {
-        CGFloat xscale = frameSize.width / imageSize.width;
-        CGFloat yscale = frameSize.height / imageSize.height;
-        CGFloat scale = MIN(1.0, MIN(xscale, yscale));
-
-        imageSize.width *= scale;
-        imageSize.height *= scale;
-
-        return imageSize;
-    }
-
-    case NSImageScaleAxesIndependently:
-        return frameSize;
-
-    case NSImageScaleProportionallyUpOrDown: {
-        CGFloat xscale = frameSize.width / imageSize.width;
-        CGFloat yscale = frameSize.height / imageSize.height;
-        CGFloat scale = MIN(xscale, yscale);
-
-        imageSize.width *= scale;
-        imageSize.height *= scale;
-
-        return imageSize;
-    }
-
-    default:
-    case NSImageScaleNone:
-        return imageSize;
-    }
-}
 
 - (void) drawInteriorWithFrame: (NSRect) frame inView: (NSView *) controlView {
     /* This method gets the original button frame. We have to compensate for
@@ -1972,6 +1983,12 @@ static NSSize scaledImageSizeInFrameSize(NSSize imageSize, NSSize frameSize,
         result.width = MAX(imageSize.width, titleSize.width);
         result.height = MAX(imageSize.height, titleSize.height);
         break;
+    }
+
+    // A button that shows neither a title nor an image still has the height of a line.
+    if (result.height == 0 && ([self isBordered] || [self isBezeled])) {
+        NSFont *font = [self font];
+        result.height = ceil([font ascender] - [font descender]);
     }
 
     // Add some margin

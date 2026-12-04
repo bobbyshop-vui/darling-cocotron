@@ -90,6 +90,14 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
         // An item that has no sizes of its own makes its view the size it asks for.
         if ([_toolbarItem _sizeFollowsView])
             viewRect.size = [_toolbarItem _viewSize];
+        else {
+            // A view that can have several widths has the width of the item.
+            CGFloat minWidth = [_toolbarItem minSize].width;
+            CGFloat maxWidth = [_toolbarItem maxSize].width;
+
+            if (maxWidth > minWidth)
+                viewRect.size.width = MAX(MIN(NSWidth(availableRect), maxWidth), minWidth);
+        }
 
         // Center the subview within the available bounds, both ways, so that views of
         // different heights line up on the middle of the toolbar and none sticks out of it.

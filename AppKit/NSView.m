@@ -19,6 +19,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
+#import <AppKit/NSLinkedOnOrAfter.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSViewController-Private.h>
 #import <AppKit/NSClipView.h>
@@ -2763,8 +2764,38 @@ static char inputContextKey;
     return NS_EXTRA(NSView, self)->_viewController;
 }
 
+// A view controller is in the responder chain, between its view and what follows the view
+// (AppKit release notes for macOS 10.10: for programs built against that SDK and later).
+static BOOL viewControllersAreInResponderChain(void) {
+    return NSProgramLinkedOnOrAfterSDK(NS_SDK_VERSION_MACOSX_10_10);
+}
+
 - (void) _setViewController: (NSViewController *) controller {
+    NSViewController *previous = NS_EXTRA(NSView, self)->_viewController;
+    if (controller == previous)
+        return;
     NS_EXTRA(NSView, self)->_viewController = controller;
+    if (!viewControllersAreInResponderChain())
+        return;
+
+    NSResponder *next = _nextResponder;
+    if (previous != nil && next == previous) {
+        next = [previous nextResponder];
+        [previous setNextResponder: nil];
+    }
+    if (controller != nil && next != controller) {
+        [controller setNextResponder: next];
+        next = controller;
+    }
+    _nextResponder = next;
+}
+
+- (void) setNextResponder: (NSResponder *) responder {
+    NSViewController *controller = NS_EXTRA(NSView, self)->_viewController;
+    if (controller != nil && controller != responder && _nextResponder == controller)
+        [controller setNextResponder: responder];
+    else
+        [super setNextResponder: responder];
 }
 
 - (void) viewWillMoveToWindow: (NSWindow *) window {
