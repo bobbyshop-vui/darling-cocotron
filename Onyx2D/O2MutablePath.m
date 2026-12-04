@@ -263,10 +263,6 @@ void O2PathAddArc(O2MutablePathRef self, const O2AffineTransform *matrix,
                   O2Float x, O2Float y, O2Float radius, O2Float startRadian,
                   O2Float endRadian, BOOL clockwise)
 {
-    // A sweep of a full circle or more adds the whole circle; the angles are reduced to one turn below,
-    // which would make such an arc empty.
-    BOOL fullCircle = ABS(endRadian - startRadian) >= M_PI * 2;
-
     startRadian = fmod(startRadian, M_PI * 2);
     endRadian = fmod(endRadian, M_PI * 2);
 
@@ -279,9 +275,6 @@ void O2PathAddArc(O2MutablePathRef self, const O2AffineTransform *matrix,
     if (endRadian < startRadian) {
         endRadian += M_PI * 2;
     }
-    if (fullCircle) {
-        endRadian = startRadian + M_PI * 2;
-    }
 
     O2Float radiusx = radius, radiusy = radius;
     double remainder = ABS(endRadian - startRadian);
@@ -290,8 +283,7 @@ void O2PathAddArc(O2MutablePathRef self, const O2AffineTransform *matrix,
     O2Point points[4 * ((int) ceil(remainder / delta) + 1)];
     size_t pointsIndex = 0;
 
-    // (a rounding error left over from a whole number of quarter turns is no segment)
-    for (; remainder > 1e-9; startRadian += delta, remainder -= delta) {
+    for (; remainder > 0; startRadian += delta, remainder -= delta) {
         double sweepangle = (remainder > delta) ? delta : remainder;
         double XY[8];
         double B = sin(sweepangle / 2);
@@ -346,38 +338,6 @@ void O2PathAddArc(O2MutablePathRef self, const O2AffineTransform *matrix,
     }
 }
 
-void O2PathAddRelativeArc(O2MutablePathRef self, const O2AffineTransform *matrix,
-                          O2Float x, O2Float y, O2Float radius, O2Float startAngle,
-                          O2Float delta)
-{
-    if (!isfinite(x) || !isfinite(y) || !isfinite(radius) || !isfinite(startAngle) || !isfinite(delta))
-        return;
-
-    // Each piece is a cubic approximating a sweep of at most a quarter turn.
-    double quarter = M_PI / 2;
-    double pieces = ceil(fabs(delta) / quarter - 1e-9);
-    size_t count = pieces > 0 ? (size_t) pieces : 0;
-    O2Float angle = startAngle;
-    O2Point start = O2PointMake(x + radius * cos(angle), y + radius * sin(angle));
-
-    if (O2PathIsEmpty(self))
-        O2PathMoveToPoint(self, matrix, start.x, start.y);
-    else
-        O2PathAddLineToPoint(self, matrix, start.x, start.y);
-
-    double sweep = count ? delta / count : 0;
-    double handle = 4.0 / 3.0 * tan(sweep / 4);
-    for (size_t i = 0; i < count; i++) {
-        double a0 = startAngle + sweep * i;
-        double a1 = i + 1 == count ? startAngle + delta : startAngle + sweep * (i + 1);
-        double c0 = cos(a0), s0 = sin(a0), c1 = cos(a1), s1 = sin(a1);
-        O2PathAddCurveToPoint(self, matrix,
-                              x + radius * (c0 - handle * s0), y + radius * (s0 + handle * c0),
-                              x + radius * (c1 + handle * s1), y + radius * (s1 - handle * c1),
-                              x + radius * c1, y + radius * s1);
-    }
-}
-
 void O2PathAddArcToPoint(O2MutablePathRef self, const O2AffineTransform *matrix,
                          O2Float tx1, O2Float ty1, O2Float tx2, O2Float ty2,
                          O2Float radius)
@@ -392,22 +352,6 @@ void O2PathAddArcToPoint(O2MutablePathRef self, const O2AffineTransform *matrix,
     O2Point start = self->_points[self->_numberOfPoints - 1];
     O2Point mid = O2PointMake(tx1, ty1);
     O2Point end = O2PointMake(tx2, ty2);
-
-    // QUIRK: when no arc can be drawn (a radius of zero, the first tangent point equal to the current point or to
-    // the second one, or all three points on one line) the result is a straight line to the first tangent point. Not
-    // documented. Evidence: black-box observation on macOS 26.7.3 and 10.14.4 (tier 2): the bounding box of the path after such
-    // a call is that of the line from the current point to (tx1, ty1).
-    // Test: tests/coregraphics-arc-to-point-degenerate.m
-    {
-        double cx = start.x - mid.x, cy = start.y - mid.y;
-        double dx = end.x - mid.x, dy = end.y - mid.y;
-        double cross = cx * dy - cy * dx;
-        double lengths = sqrt(cx * cx + cy * cy) * sqrt(dx * dx + dy * dy);
-        if (!(fabs(radius) > 0) || lengths == 0 || fabs(cross) <= lengths * 1e-12) {
-            O2PathAddLineToPoint(self, matrix, tx1, ty1);
-            return;
-        }
-    }
 
     if (matrix != NULL) {
         // If a matrix is specified, either the start point needs to be

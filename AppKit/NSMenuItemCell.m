@@ -18,11 +18,6 @@
  */
 
  #import <AppKit/NSMenuItemCell.h>
- #import <AppKit/NSAttributedString.h>
- #import <AppKit/NSFont.h>
- #import <AppKit/NSImage.h>
- #import <AppKit/NSMenuItem.h>
- #import <AppKit/NSStringDrawing.h>
 
  @implementation NSMenuItemCell
 
@@ -57,73 +52,6 @@
  - (void) dealloc {
     [_menuItem release];
     [super dealloc];
-}
-
-// The widths of the parts of a menu item as the cell lays them out: state
-// column, image, title and key equivalent. A cell without a menu item has
-// none of them. The values follow what macOS 26.7.3 reports for cells not
-// drawn by a menu view.
-
-// The state column takes 18 points whatever the font, or the width of the
-// widest state image the item has, if that is more.
-- (CGFloat) stateImageWidth {
-    NSMenuItem *item = [self menuItem];
-    if (item == nil)
-        return 0;
-    CGFloat width = 18;
-    width = MAX(width, [[item onStateImage] size].width);
-    width = MAX(width, [[item offStateImage] size].width);
-    width = MAX(width, [[item mixedStateImage] size].width);
-    return width;
-}
-
-- (CGFloat) imageWidth {
-    NSImage *image = [[self menuItem] image];
-    return image != nil ? [image size].width : 0;
-}
-
-// The width of the title in the cell's font, with 2 points of margin on
-// each side.
-- (CGFloat) titleWidth {
-    NSMenuItem *item = [self menuItem];
-    if (item == nil)
-        return 0;
-    NSAttributedString *attributed = [item attributedTitle];
-    if (attributed != nil)
-        return [attributed size].width + 4;
-    NSString *title = [item title];
-    NSFont *font = [self font];
-    NSDictionary *attributes = font != nil ? [NSDictionary dictionaryWithObject: font forKey: NSFontAttributeName] : nil;
-    return [title sizeWithAttributes: attributes].width + 4;
-}
-
-// Key equivalents are shown only in menus, which draw their items
-// themselves; a cell on its own leaves no room for one.
-- (CGFloat) keyEquivalentWidth {
-    return 0;
-}
-
-// QUIRK: whole-cell drawing is the border and background step and then the interior; the border and background of
-// a plain menu item cell is empty (the highlight of a menu item is not drawn here, menus draw their items
-// themselves), and the step does not go through -drawBezelWithFrame:inView:, so a bordered menu item cell has no
-// bezel. A subclass sees the call order border, interior. Not documented beyond the step existing, ahead of the
-// others, on this class (and on NSPopUpButtonCell, which has its own, see there) and not on NSButtonCell or NSCell.
-// Evidence: black-box observation on macOS 26.7.3 and 10.14.4 (x86_64 and i386), probe p767.m of batch 12a in
-// mac-probes/cristim (tier 2): the method is found on NSMenuItemCell and NSPopUpButtonCell and not on NSButtonCell,
-// NSCell or NSActionCell; a menu item cell subclass is called border and then interior by -drawWithFrame:inView:
-// and draws no pixels in either step, whether or not it is bordered and has a menu item.
-// Test: appkit-menuitemcell-draw-border-background (test_quirk_menu_item_cell_border_is_empty)
-- (void) drawBorderAndBackgroundWithFrame: (NSRect) cellFrame inView: (NSView *) controlView {
-}
-
-- (void) drawWithFrame: (NSRect) cellFrame inView: (NSView *) controlView {
-    _controlView = controlView;
-
-    if ([self isTransparent])
-        return;
-
-    [self drawBorderAndBackgroundWithFrame: cellFrame inView: controlView];
-    [self drawInteriorWithFrame: cellFrame inView: controlView];
 }
 
  @end
