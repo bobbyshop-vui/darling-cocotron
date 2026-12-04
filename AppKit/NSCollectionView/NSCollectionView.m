@@ -60,6 +60,33 @@ static id NSCollectionViewInstantiateNib(NSNib *nib, Class wanted) {
     return nil;
 }
 
+@interface _NSCollectionViewCore : NSObject {
+    NSCollectionViewLayout *_archivedLayout;
+}
+- (NSCollectionViewLayout *) archivedLayout;
+@end
+
+@implementation _NSCollectionViewCore
+
+- initWithCoder: (NSCoder *) coder {
+    self = [super init];
+    if (self != nil && [coder allowsKeyedCoding])
+        _archivedLayout =
+                [[coder decodeObjectForKey: @"UICollectionLayout"] retain];
+    return self;
+}
+
+- (void) dealloc {
+    [_archivedLayout release];
+    [super dealloc];
+}
+
+- (NSCollectionViewLayout *) archivedLayout {
+    return _archivedLayout;
+}
+
+@end
+
 @implementation NSCollectionView
 
 - (void) dealloc {
@@ -98,6 +125,15 @@ static id NSCollectionViewInstantiateNib(NSNib *nib, Class wanted) {
             _allowsMultipleSelection = [keyed decodeBoolForKey: @"NSAllowsMultipleSelection"];
         if ([keyed containsValueForKey: @"NSBackgroundColors"])
             _backgroundColors = [[keyed decodeObjectForKey: @"NSBackgroundColors"] copy];
+
+        // Nibs keep the layout in the view that lays out the items, which is
+        // this one here.
+        _NSCollectionViewCore *core =
+                [keyed decodeObjectForKey: @"NSCollectionViewCore"];
+        if ([core isKindOfClass: [_NSCollectionViewCore class]]) {
+            if ([core archivedLayout] != nil)
+                [self setCollectionViewLayout: [core archivedLayout]];
+        }
         _needsReload = YES;
     } else
         [NSException raise: NSInvalidArgumentException

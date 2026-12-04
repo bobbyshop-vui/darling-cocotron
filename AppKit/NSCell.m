@@ -78,7 +78,7 @@ typedef NS_OPTIONS(unsigned int, NSCellAppleFlags2) {
     NSCellAppleFlag2RichText              = 1u << 30,
     NSCellAppleFlag2Reserved1             = 1u << 29,
     //NSCellAppleFlag2ImportsGraph          = 1u << 28, // clearly wrong, since this would overlap with TextAlignmentMask
-    NSCellAppleFlag2TextAlignmentShift    = 16,
+    NSCellAppleFlag2TextAlignmentShift    = 26,
     NSCellAppleFlag2TextAlignmentMask     = 0x07u << NSCellAppleFlag2TextAlignmentShift,
     NSCellAppleFlag2RefusesFirstResponder = 1u << 25,
     NSCellAppleFlag2AllowsMixedState      = 1u << 24,

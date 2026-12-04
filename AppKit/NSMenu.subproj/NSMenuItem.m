@@ -167,6 +167,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     copy->_offStateImage = [_offStateImage retain];
     copy->_representedObject = [_representedObject retain];
     copy->_toolTip = [_toolTip copyWithZone: zone];
+    copy->_identifier = [_identifier copyWithZone: zone];
     copy->_view = [_view retain];
     return copy;
 }

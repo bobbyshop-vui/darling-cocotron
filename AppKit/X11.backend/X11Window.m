@@ -771,9 +771,10 @@ static NSData *makeWindowIcon() {
     }
 }
 
+// (making a window key doesn't show one that was ordered out)
 - (void) makeKey {
-    [self ensureMapped];
-    XRaiseWindow(_display, _window);
+    if (_mapped)
+        XRaiseWindow(_display, _window);
 }
 
 - (void) makeMain {

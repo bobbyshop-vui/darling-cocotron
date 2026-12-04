@@ -472,6 +472,8 @@ static CGPoint CALayerPointFromRoot(CALayer *layer, CGPoint point) {
 
 - (void) setSublayers: (NSArray *) sublayers {
     sublayers = [sublayers copy];
+    [_sublayers makeObjectsPerformSelector: @selector(_setSuperLayer:)
+                                withObject: nil];
     [_sublayers release];
     _sublayers = sublayers;
     [_sublayers makeObjectsPerformSelector: @selector(_setSuperLayer:)
@@ -690,6 +692,9 @@ static CGPoint CALayerPointFromRoot(CALayer *layer, CGPoint point) {
 }
 
 - (void) dealloc {
+    // The sublayers may live on.
+    [_sublayers makeObjectsPerformSelector: @selector(_setSuperLayer:)
+                                withObject: nil];
     [_sublayers release];
     [_animations release];
     [_attributes release];

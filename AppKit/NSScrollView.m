@@ -956,6 +956,11 @@ static Class _rulerViewClass = nil;
 }
 
 - (void) setContentInsets: (NSEdgeInsets) insets {
+    // (views set them while tiling)
+    if (insets.top == _contentInsets.top && insets.left == _contentInsets.left &&
+        insets.bottom == _contentInsets.bottom && insets.right == _contentInsets.right)
+        return;
+
     _contentInsets = insets;
     [_clipView setContentInsets: insets];
     [self tile];
@@ -975,6 +980,11 @@ static Class _rulerViewClass = nil;
 }
 
 - (void) setScrollerInsets: (NSEdgeInsets) insets {
+    // (views set them while tiling)
+    if (insets.top == _scrollerInsets.top && insets.left == _scrollerInsets.left &&
+        insets.bottom == _scrollerInsets.bottom && insets.right == _scrollerInsets.right)
+        return;
+
     _scrollerInsets = insets;
     [self tile];
 }

@@ -1276,6 +1276,10 @@ static NSDictionary *modeInfoToDictionary(const XRRModeInfo *mi, int depth) {
 
     case FocusIn:
         NSLog(@"FocusIn");
+        // This can come in after the window was ordered out.
+        if ([delegate respondsToSelector: @selector(isVisible)] &&
+            ![delegate isVisible])
+            break;
         if ([delegate attachedSheet]) {
             // keys typed here go to the sheet (the key window), through this
             // window's input context

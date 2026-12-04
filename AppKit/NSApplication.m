@@ -854,9 +854,33 @@ static BOOL reopenPending;
     if ([event type] == NSKeyDown) {
         unsigned modifierFlags = [event modifierFlags];
 
-        if (modifierFlags & (NSCommandKeyMask | NSAlternateKeyMask))
+        if (modifierFlags & (NSCommandKeyMask | NSAlternateKeyMask |
+                             NSControlKeyMask))
             if ([self _performKeyEquivalent: event])
                 return;
+
+        // Control works for the Command key as well: that's what menus show
+        // here, and desktops take many of the Super key's combinations.
+        if ((modifierFlags & NSControlKeyMask) &&
+            !(modifierFlags & NSCommandKeyMask)) {
+            NSEvent *command = [NSEvent
+                               keyEventWithType: [event type]
+                                       location: [event locationInWindow]
+                                  modifierFlags: (modifierFlags &
+                                                  ~NSControlKeyMask) |
+                                                 NSCommandKeyMask
+                                      timestamp: [event timestamp]
+                                   windowNumber: [event windowNumber]
+                                        context: nil
+                                     characters:
+                                             [event charactersIgnoringModifiers]
+                    charactersIgnoringModifiers:
+                            [event charactersIgnoringModifiers]
+                                      isARepeat: [event isARepeat]
+                                        keyCode: [event keyCode]];
+            if ([self _performKeyEquivalent: command])
+                return;
+        }
     }
 
     [[event window] sendEvent: event];

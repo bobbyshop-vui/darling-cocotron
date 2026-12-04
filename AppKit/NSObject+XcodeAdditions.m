@@ -375,3 +375,247 @@ static BOOL XcodeValidateUIItem(id target, id item) {
 }
 
 @end
+
+// Private AppKit methods Xcode 10 calls without asking whether they exist.
+
+#import <AppKit/AppKit.h>
+
+@interface NSTableView (XcodePrivateHelpers)
+- (BOOL) _delegateIsGroupRow: (NSInteger) row;
+@end
+
+@interface NSSplitView (XcodePrivateHelpers)
+- (NSRect) dividerRectAtIndex: (unsigned) index;
+@end
+
+@implementation NSTableView (XcodePrivate)
+
+- (BOOL) _isGroupRow: (NSInteger) row {
+    return row >= 0 && [self _delegateIsGroupRow: row];
+}
+
+- (BOOL) _shouldHighlightRows {
+    return [self selectionHighlightStyle] !=
+           NSTableViewSelectionHighlightStyleNone;
+}
+
+// The color of the frame around a row whose context menu is open.
+- (void) _setContextMenuHighlightColorForRow: (NSInteger) row {
+    [([self isRowSelected: row] ? [NSColor whiteColor]
+                                : [NSColor alternateSelectedControlColor]) set];
+}
+
+@end
+
+@implementation NSSplitView (XcodePrivate)
+
+- (NSArray *) _dividerFrames {
+    NSMutableArray *result = [NSMutableArray array];
+    NSInteger i, count = [[self subviews] count];
+
+    for (i = 0; i + 1 < count; i++)
+        [result addObject: [NSValue valueWithRect:
+                                            [self dividerRectAtIndex: i]]];
+    return result;
+}
+
+@end
+
+@implementation NSSegmentedCell (XcodePrivate)
+
+- (NSInteger) _keySegment {
+    NSInteger selected = [self selectedSegment];
+    return (selected >= 0 && selected < [self segmentCount]) ? selected : 0;
+}
+
+- (NSRect) _rectForSegment: (NSInteger) segment inFrame: (NSRect) frame {
+    NSInteger i, count = [self segmentCount];
+    CGFloat x = NSMinX(frame);
+
+    for (i = 0; i < count; i++) {
+        CGFloat width = [self widthForSegment: i];
+        if (width <= 0)
+            width = NSWidth(frame) / count;
+        if (i == segment)
+            return NSMakeRect(x, NSMinY(frame), width, NSHeight(frame));
+        x += width;
+    }
+    return NSZeroRect;
+}
+
+@end
+
+@implementation NSMenu (XcodePrivate)
+
++ (BOOL) _menuBarIsDark {
+    return NO;
+}
+
+// Separators that follow each other already look like one.
+- (void) _setCondensesSeparators: (BOOL) flag {
+}
+
+@end
+
+@implementation NSMenuItem (XcodePrivate)
+
++ (NSImage *) _defaultWindowMenuStateImageMinimizedWindow {
+    return [NSImage imageNamed: @"NSMenuItemDiamond"];
+}
+
+- (NSImage *) _defaultWindowMenuStateImageMinimizedWindow {
+    return [[self class] _defaultWindowMenuStateImageMinimizedWindow];
+}
+
+- (void) _setRespectsKeyEquivalentWhileHidden: (BOOL) flag {
+    [self setAllowsKeyEquivalentWhenHidden: flag];
+}
+
+// The view of an item gets the mouse events here in any case.
+- (void) _setViewHandlesEvents: (BOOL) flag {
+}
+
+@end
+
+@implementation NSSavePanel (XcodePrivate)
+
+- (void) _setShowsTagField: (BOOL) flag {
+    [self setShowsTagField: flag];
+}
+
+@end
+
+@implementation NSCell (XcodePrivate)
+
+- (void) _setVerticallyCentered: (BOOL) flag {
+}
+
+- (NSDictionary *) _textAttributes {
+    NSAttributedString *value = [self attributedStringValue];
+
+    return [value length] > 0 ? [value attributesAtIndex: 0 effectiveRange: NULL]
+                              : [NSDictionary dictionary];
+}
+
+@end
+
+@implementation NSView (XcodePrivate)
+
+- (void) _setViewNeedsDisplayInRect: (NSRect) rect {
+    [self setNeedsDisplayInRect: rect];
+}
+
+@end
+
+@implementation NSEvent (XcodePrivate)
+
+- (NSEvent *) _eventRelativeToWindow: (NSWindow *) window {
+    if (window == nil || window == [self window])
+        return self;
+
+    NSPoint location = [self locationInWindow];
+    if ([self window] != nil)
+        location = [[self window] convertBaseToScreen: location];
+    location = [window convertScreenToBase: location];
+    return [NSEvent mouseEventWithType: [self type]
+                              location: location
+                         modifierFlags: [self modifierFlags]
+                             timestamp: [self timestamp]
+                          windowNumber: [window windowNumber]
+                               context: nil
+                           eventNumber: 0
+                            clickCount: [self clickCount]
+                              pressure: 1];
+}
+
+@end
+
+@implementation NSCursor (XcodePrivate)
+
++ (NSCursor *) _windowResizeEastWestCursor {
+    return [NSCursor resizeLeftRightCursor];
+}
+
++ (NSCursor *) _windowResizeNorthSouthCursor {
+    return [NSCursor resizeUpDownCursor];
+}
+
++ (NSCursor *) _windowResizeNorthWestSouthEastCursor {
+    return [NSCursor resizeLeftRightCursor];
+}
+
+@end
+
+@implementation NSTextView (XcodePrivate)
+
+- (NSTextView *) _getGlyphIndex: (NSUInteger *) glyphIndex
+                 characterIndex: (NSUInteger *) characterIndex
+                 forWindowPoint: (NSPoint) windowPoint
+                    pinnedPoint: (NSPoint) pinnedPoint
+              preferredTextView: (NSTextView *) preferred
+                partialFraction: (CGFloat *) fraction
+{
+    NSLayoutManager *layoutManager = [self layoutManager];
+    NSPoint point = [self convertPoint: windowPoint fromView: nil];
+    NSPoint origin = [self textContainerOrigin];
+    CGFloat partial = 0;
+
+    point.x -= origin.x;
+    point.y -= origin.y;
+
+    NSUInteger glyph =
+            [layoutManager glyphIndexForPoint: point
+                                      inTextContainer: [self textContainer]
+                       fractionOfDistanceThroughGlyph: &partial];
+    if (glyphIndex != NULL)
+        *glyphIndex = glyph;
+    if (characterIndex != NULL)
+        *characterIndex = [layoutManager characterIndexForGlyphAtIndex: glyph];
+    if (fraction != NULL)
+        *fraction = partial;
+    return preferred != nil ? preferred : self;
+}
+
+// Tells whether the click was on an attachment that took it.
+- (BOOL) _trackAttachmentClick: (NSEvent *) event
+                characterIndex: (NSUInteger) characterIndex
+                    glyphIndex: (NSUInteger) glyphIndex
+                attachmentCell: (id) cell
+{
+    return NO;
+}
+
+- (void) _setUndoRedoInProgress: (BOOL) flag {
+}
+
+@end
+
+#import <objc/runtime.h>
+
+static char NSScrollViewDelegateKey;
+
+// A scroll view has a (private) delegate on macOS too.
+@implementation NSScrollView (XcodePrivate)
+
+- (id) delegate {
+    return [objc_getAssociatedObject(self, &NSScrollViewDelegateKey)
+            nonretainedObjectValue];
+}
+
+- (void) setDelegate: (id) delegate {
+    objc_setAssociatedObject(
+            self, &NSScrollViewDelegateKey,
+            delegate != nil ? [NSValue valueWithNonretainedObject: delegate]
+                            : nil,
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+@end
+
+@implementation NSView (XcodePrivateScale)
+
+- (CGFloat) backingScaleFactor {
+    return [self window] != nil ? [[self window] backingScaleFactor] : 1;
+}
+
+@end
