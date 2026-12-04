@@ -200,6 +200,9 @@ static BOOL isInsertableText(NSString *text) {
     return [NSArray arrayWithObject: @"com.apple.keylayout.US"];
 }
 
+
+
+
 @end
 
 @implementation NSTextInputContext (BackendInputMethod)

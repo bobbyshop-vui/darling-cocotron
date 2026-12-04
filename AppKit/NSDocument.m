@@ -18,6 +18,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import "NSKeyValueBinding/NSObject+BindingSupport.h"
+#import <objc/message.h>
 #import "NSDocumentTypeName.h"
 #import <AppKit/NSAlert.h>
 #import <AppKit/NSApplication.h>
@@ -663,16 +664,42 @@ static int untitled_document_number = 0;
                   didAutosaveSelector: (SEL) selector
                           contextInfo: (void *) info
 {
-    NSError *error;
+    NSError *error = nil;
+    NSURL *url = [self autosavedContentsFileURL];
+    BOOL success = NO;
 
-    if (![self writeToURL: [self autosavedContentsFileURL]
-                             ofType: [self autosavingFileType]
-                   forSaveOperation: NSAutosaveOperation
-                originalContentsURL: [self fileURL]
-                              error: &error]) {
+    if (url != nil) {
+        success = [self writeToURL: url
+                            ofType: [self autosavingFileType]
+                  forSaveOperation: NSAutosaveElsewhereOperation
+               originalContentsURL: [self fileURL]
+                             error: &error];
+    } else {
+        error = [NSError errorWithDomain: NSCocoaErrorDomain
+                                    code: NSFeatureUnsupportedError
+                                userInfo: [NSDictionary dictionaryWithObject:
+                                        @"No autosaved contents URL is available."
+                                                           forKey:
+                                        NSLocalizedDescriptionKey]];
     }
 
-    NSUnimplementedMethod();
+    if (!success && error == nil)
+        error = [NSError errorWithDomain: NSCocoaErrorDomain
+                                    code: NSFileWriteUnknownError
+                                userInfo: nil];
+
+    if (success)
+        [self updateChangeCount: NSChangeAutosaved];
+    else if (error != nil)
+        [self presentError: error];
+
+    if (delegate != nil && selector != NULL &&
+        [delegate respondsToSelector: selector]) {
+        void (*delegateMethod)(id, SEL, id, BOOL, void *);
+        delegateMethod = (void (*)(id, SEL, id, BOOL, void *))
+                [delegate methodForSelector: selector];
+        delegateMethod(delegate, selector, self, success, info);
+    }
 }
 
 - (NSError *) willPresentError: (NSError *) error {
@@ -727,12 +754,10 @@ static int untitled_document_number = 0;
 }
 
 - (BOOL) fileNameExtensionWasHiddenInLastRunSavePanel {
-    NSUnimplementedMethod();
-    return 0;
+    return NO;
 }
 
 - (NSString *) fileTypeFromLastRunSavePanel {
-    NSUnimplementedMethod();
     return nil;
 }
 
@@ -1269,7 +1294,9 @@ static void NSDocumentCanCloseDecided(NSDocument *document, id delegate, SEL sel
 - (NSString *) fileNameFromRunningSavePanelForSaveOperation:
         (NSSaveOperationType) operation
 {
-    NSUnimplementedMethod();
+    NSWindow *window = [NSApp modalWindow];
+    if ([window isKindOfClass: [NSSavePanel class]])
+        return [(NSSavePanel *) window filename];
     return nil;
 }
 
@@ -1398,8 +1425,10 @@ static void NSDocumentCanCloseDecided(NSDocument *document, id delegate, SEL sel
 - (int) runModalSavePanel: (NSSavePanel *) savePanel
         withAccessoryView: (NSView *) accessoryView
 {
-    NSUnimplementedMethod();
-    return 0;
+    if (savePanel == nil)
+        return NSCancelButton;
+    [savePanel setAccessoryView: accessoryView];
+    return (int) [savePanel runModal];
 }
 
 - (int) runModalPageLayoutWithPrintInfo: (NSPrintInfo *) printInfo {
@@ -1466,13 +1495,20 @@ static void NSDocumentCanCloseDecided(NSDocument *document, id delegate, SEL sel
          originalFile: (NSString *) original
         saveOperation: (NSSaveOperationType) operation
 {
-    NSUnimplementedMethod();
-    return 0;
+    BOOL success = [self writeToFile: path ofType: type];
+    if (success) {
+        NSDictionary *attributes = [self fileAttributesToWriteToFile: path
+                                                               ofType: type
+                                                        saveOperation: operation];
+        if ([attributes count] > 0)
+            [[NSFileManager defaultManager] changeFileAttributes: attributes
+                                                          atPath: path];
+    }
+    return success;
 }
 
 - (BOOL) writeToURL: (NSURL *) url ofType: (NSString *) type {
-    NSUnimplementedMethod();
-    return 0;
+    return [self writeToURL: url ofType: type error: NULL];
 }
 
 - (BOOL) writeWithBackupToFile: (NSString *) path
@@ -1864,6 +1900,107 @@ static BOOL blockTakesOneBOOL(const char *signature) {
         }
     }
     completionHandler(nil, [NSError errorWithDomain: NSCocoaErrorDomain code: NSFeatureUnsupportedError userInfo: nil]);
+}
+
+
+// Subclasses override these three to hear about changes, Xcode's among them.
+- (void) _changeWasUndone: (NSNotification *) note {
+    [self updateChangeCount: NSChangeUndone];
+}
+
+- (void) _changeWasRedone: (NSNotification *) note {
+    [self updateChangeCount: NSChangeRedone];
+}
+
+// Only closing an outermost group that isn't empty makes a change.
+- (void) _changeWasDone: (NSNotification *) note {
+    NSUndoManager *undoManager = [note object];
+
+    if ([undoManager isUndoing] || [undoManager isRedoing] ||
+        [undoManager groupingLevel] > 1 ||
+        [[[note userInfo] objectForKey: @"NSUndoManagerGroupIsEmpty"]
+                boolValue])
+        return;
+    [self updateChangeCount: NSChangeDone];
+}
+
++ (BOOL) autosavesInPlace {
+    return NO;
+}
+
++ (BOOL) preservesVersions {
+    return [self autosavesInPlace];
+}
+
++ (BOOL) autosavesDrafts {
+    return YES;
+}
+
+- (BOOL) autosavingIsImplicitlyCancellable {
+    return [[self class] autosavesInPlace];
+}
+
+- (NSURL *) backupFileURL {
+    NSURL *url = [self fileURL];
+
+    if (url == nil || ![url isFileURL])
+        return nil;
+    if (![[self class] preservesVersions] && ![self keepBackupFile])
+        return nil;
+
+    NSString *path = [url path];
+    NSString *name = [[path lastPathComponent] stringByAppendingString: @"~"];
+    return [NSURL fileURLWithPath: [[path stringByDeletingLastPathComponent]
+                                          stringByAppendingPathComponent: name]];
+}
+
+
+
+- (void) _runBlockOnMainThread: (void (^)(void)) block {
+    block();
+}
+
+- (id) handleCloseScriptCommand: (id) command {
+    // Scripting is not available; closing discards the document like the
+    // "no" save option.
+    [self close];
+    return nil;
+}
+
+- (id) objectSpecifier {
+    // No scripting support, so there is nothing to specify the document with.
+    return nil;
+}
+
+
+- (void) moveDocument: (id) sender {
+    NSURL *source = [self fileURL];
+
+    if (source == nil || ![source isFileURL]) {
+        [self saveDocumentAs: sender];
+        return;
+    }
+
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    NSInteger result = [panel runModalForDirectory: [[source path] stringByDeletingLastPathComponent]
+                                              file: [[source path] lastPathComponent]];
+    if (result == 0 || [panel URL] == nil)
+        return;
+
+    NSError *error = nil;
+    if ([[NSFileManager defaultManager] moveItemAtURL: source
+                                                toURL: [panel URL]
+                                                error: &error]) {
+        [self setFileURL: [panel URL]];
+        [self _updateFileModificationDate];
+    } else {
+        [self presentError: error];
+    }
+}
+
+- (void) scheduleAutosaving {
+    // Periodic crash-protection autosaving is not performed: documents are
+    // only autosaved by an explicit autosaveDocumentWithDelegate: request.
 }
 
 @end

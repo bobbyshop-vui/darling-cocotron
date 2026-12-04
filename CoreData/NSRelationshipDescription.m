@@ -130,4 +130,17 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     _inverseRelationshipName = [[value name] copy];
 }
 
+- (BOOL) isOrdered {
+    return _relationshipOrdered;
+}
+
+- (void) setOrdered: (BOOL) ordered {
+    if ([_entity _hasBeenInstantiated]) {
+        NSLog(@"Attempt to modify entity after instantiating it.");
+        return;
+    }
+
+    _relationshipOrdered = ordered;
+}
+
 @end

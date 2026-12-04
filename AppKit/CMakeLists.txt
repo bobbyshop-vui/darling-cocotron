@@ -89,6 +89,21 @@ include_directories(
 )
 
 set(AppKit_sources
+	NSDictionaryControllerKeyValuePair.m
+	NSMediaLibraryBrowserController.m
+	NSMenuItemCell+XcodeAdditions.m
+	NSObject+XcodeAdditions.m
+	NSPDFInfo.m
+	NSPDFPanel.m
+	NSResponder+XcodeProtocols.m
+	NSScrubberLayoutAttributes.m
+	NSSimpleHorizontalTypesetter.m
+	NSSpeechRecognizer.m
+	NSStoryboardSegue.m
+	NSWindowTab.m
+	NSXcodeCompatibility.m
+	XcodeLazySymbols.m
+	XcodeProtocolsMisc.m
 	NSComboBox.m
 	NSComboBoxCell.m
 	NSWindowScripting.m
@@ -478,7 +493,6 @@ set(AppKit_sources
 	NSTableCellView.m
 	NSTableRowView.m
 	NSTouchBar.m
-	NSTreeNode.m
 	NSVisualEffectView.m
 	NSPrivateUnimplemented.m
 	NSOpenGLLayer.m
@@ -503,7 +517,6 @@ set(AppKit_sources
 	NSPulseGestureRecognizer.m
 	NSStoryboard.m
 	NSTokenAttachment.m
-	NSTouchDevice.m
 	NSTouchDevice.m
 	NSSplitViewController.m
 	NSSplitViewItem.m

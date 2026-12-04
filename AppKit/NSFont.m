@@ -897,8 +897,13 @@ static const CGFloat NSFontDefaultScreenIntegerAdvancementsLimit = 16;
 }
 
 - (NSRect) boundingRectForGlyph: (NSGlyph) glyph {
-    NSUnimplementedMethod();
-    return NSMakeRect(0, 0, 0, 0);
+    if (glyph == NSControlGlyph || glyph >= [self numberOfGlyphs])
+        return NSZeroRect;
+
+    NSRect fontBounds = [self boundingRectForFont];
+    NSSize advance = [self advancementForGlyph: glyph];
+    fontBounds.size.width = advance.width;
+    return fontBounds;
 }
 
 - (NSMultibyteGlyphPacking) glyphPacking {
@@ -1096,7 +1101,8 @@ static const CGFloat NSFontDefaultScreenIntegerAdvancementsLimit = 16;
                 forGlyphs: (const NSGlyph *) glyphs
                     count: (NSUInteger) count
 {
-    NSUnimplementedMethod();
+    for (NSUInteger i = 0; i < count; i++)
+        rects[i] = [self boundingRectForGlyph: glyphs[i]];
 }
 
 - (NSUInteger) getGlyphs: (NSGlyph *) glyphs
@@ -1135,9 +1141,29 @@ static const CGFloat NSFontDefaultScreenIntegerAdvancementsLimit = 16;
 }
 
 - (id) _metaType {
-    NSUnimplementedMethod();
-    return nil;
+    return object_getClass(self);
 }
+
++ (NSFont *) fontWithDescriptor: (NSFontDescriptor *) descriptor
+                  textTransform: (NSAffineTransform *) transform
+{
+    CGFloat size = [descriptor pointSize];
+    if (size == 0)
+        size = [self systemFontSize];
+
+    if (transform != nil) {
+        NSAffineTransformStruct fields = [transform transformStruct];
+        // Only a uniform scale can be represented by a point size here.
+        if (fields.m11 > 0 && fields.m11 == fields.m22 &&
+            fields.m12 == 0 && fields.m21 == 0)
+            size *= fields.m11;
+    }
+    return [self fontWithDescriptor: descriptor size: size];
+}
+
+
+// What CoreText uses when it is given an NSFont.
+
 
 @end
 

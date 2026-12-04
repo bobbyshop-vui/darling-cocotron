@@ -81,6 +81,7 @@ APPKIT_EXPORT NSString *const NSColorPanelColorDidChangeNotification;
     BOOL _continuous;
     int _mode;
     NSMutableArray *_colorPickers;
+    NSView *_accessoryView;
     id _target;
     SEL _action;
     NS_LEGACY_IVAR_PAD(_NSColorPanelReserved, 56)

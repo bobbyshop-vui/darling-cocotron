@@ -84,6 +84,7 @@ enum {
         shareContext: (NSOpenGLContext *) shareContext;
 - (instancetype) initWithCGLContextObj: (CGLContextObj) context;
 
+- (NSOpenGLPixelFormat *) pixelFormat;
 - (NSView *) view;
 - (NSOpenGLPixelBuffer *) pixelBuffer;
 - (unsigned long) pixelBufferCubeMapFace;

@@ -215,6 +215,14 @@
     [destination addEntriesFromDictionary: _attributes];
 }
 
+
+
+- (NSPrintInfo *) printInfo {
+    return [[NSPrintOperation currentOperation] printInfo];
+}
+
+
+
 @end
 
 NSString *const NSPrintPanelAccessorySummaryItemNameKey =

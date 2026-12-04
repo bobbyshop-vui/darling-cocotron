@@ -502,6 +502,72 @@ BOOL NSAccessibilityDisplayShouldIncreaseContrast(void) {
     return nil;
 }
 
+- (NSURL *) URLForApplicationWithBundleIdentifier: (NSString *) bundleIdentifier
+{
+    if (bundleIdentifier == nil)
+        return nil;
+
+    CFURLRef url = NULL;
+    OSStatus status = LSFindApplicationForInfo(
+            kLSUnknownCreator, (CFStringRef) bundleIdentifier, NULL, NULL, &url);
+
+    if (status != noErr || url == NULL)
+        return nil;
+
+    return [(NSURL *) url autorelease];
+}
+
+- (NSURL *) URLForApplicationToOpenURL: (NSURL *) url {
+    if (url == nil)
+        return nil;
+
+    CFURLRef appURL = LSCopyDefaultApplicationURLForURL(
+            (CFURLRef) url, kLSRolesAll, NULL);
+
+    if (appURL == NULL)
+        return nil;
+
+    return [(NSURL *) appURL autorelease];
+}
+
+- (void) activateFileViewerSelectingURLs: (NSArray<NSURL *> *) fileURLs {
+    // Without a Finder, show each selected item's enclosing folder.
+    NSMutableSet *folders = [NSMutableSet set];
+
+    for (NSURL *fileURL in fileURLs) {
+        NSURL *folder = [fileURL URLByDeletingLastPathComponent];
+        if (folder != nil && ![folders containsObject: folder]) {
+            [folders addObject: folder];
+            [self openURL: folder];
+        }
+    }
+}
+
+
+- (BOOL) launchAppWithBundleIdentifier: (NSString *) bundleIdentifier
+                               options: (NSWorkspaceLaunchOptions) options
+        additionalEventParamDescriptor: (NSAppleEventDescriptor *) descriptor
+                      launchIdentifier: (NSNumber **) identifier
+{
+    NSURL *applicationURL = [self URLForApplicationWithBundleIdentifier: bundleIdentifier];
+
+    if (identifier != NULL)
+        *identifier = nil;
+    if (applicationURL == nil)
+        return NO;
+
+    NSRunningApplication *app = [self launchApplicationAtURL: applicationURL
+                                                     options: options
+                                               configuration: nil
+                                                       error: NULL];
+    if (app == nil)
+        return NO;
+
+    if (identifier != NULL)
+        *identifier = [NSNumber numberWithInt: [app processIdentifier]];
+    return YES;
+}
+
 @end
 
 @implementation NSWorkspace (CocotronAdditions)

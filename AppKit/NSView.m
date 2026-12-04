@@ -113,6 +113,25 @@ const NSViewFullScreenModeOptionKey NSFullScreenModeAllScreens =
 - (void) _layerBackSubviewsOverLayerBackedSiblings;
 @end
 
+static NSMenuItem *findMenuItemForViewInMenu(NSMenu *menu, NSView *view) {
+    for (NSMenuItem *item in [menu itemArray]) {
+        NSView *itemView = [item view];
+        if (itemView != nil &&
+            (view == itemView || [view isDescendantOf: itemView]))
+            return item;
+
+        NSMenuItem *found = findMenuItemForViewInMenu([item submenu], view);
+        if (found != nil)
+            return found;
+    }
+
+    return nil;
+}
+
+// Sublayers that code added to a view's layer directly (not the layers of
+// subviews, which their views draw).
+
+
 @implementation _NSDisplayLinkTarget
 - (instancetype)initWithOwner:(id)owner target:(id)target selector:(SEL)selector {
     if (!(self = [super init])) return nil;
@@ -1034,8 +1053,8 @@ static inline void buildTransformsIfNeeded(NSView *self) {
 }
 
 - (CGFloat) frameCenterRotation {
-    NSUnimplementedMethod();
-    return 0.;
+    // This coordinate system has no independent layer-anchor rotation.
+    return 0.0;
 }
 
 - (NSRect) bounds {
@@ -1047,17 +1066,21 @@ static inline void buildTransformsIfNeeded(NSView *self) {
 }
 
 - (BOOL) isRotatedFromBase {
-    NSUnimplementedMethod();
-    return NO;
+    CGAffineTransform transform = [self transformToWindow];
+    return fabs(atan2(transform.b, transform.a)) > 1.0e-6;
 }
 
 - (BOOL) isRotatedOrScaledFromBase {
-    NSUnimplementedMethod();
-    return NO;
+    CGAffineTransform transform = [self transformToWindow];
+    CGFloat xScale = hypot(transform.a, transform.b);
+    CGFloat yScale = hypot(transform.c, transform.d);
+
+    return [self isRotatedFromBase] || fabs(xScale - 1.0) > 1.0e-6 ||
+           fabs(yScale - 1.0) > 1.0e-6;
 }
 
 - (void) translateOriginToPoint: (NSPoint) point {
-    NSUnimplementedMethod();
+    [self setBoundsOrigin: point];
 }
 
 - (void) rotateByAngle: (CGFloat) angle {
@@ -1149,8 +1172,7 @@ static inline void buildTransformsIfNeeded(NSView *self) {
 }
 
 - (NSRect) adjustScroll: (NSRect) toRect {
-    NSUnimplementedMethod();
-    return NSZeroRect;
+    return toRect;
 }
 
 - (NSArray *) subviews {
@@ -1584,8 +1606,13 @@ static void sendHiddenStateChange(NSView *view, BOOL hidden) {
 }
 
 - (NSMenuItem *) enclosingMenuItem {
-    NSUnimplementedMethod();
-    return nil;
+    NSMenu *menu = [self menu];
+    NSMenuItem *item = findMenuItemForViewInMenu(menu, self);
+    if (item != nil)
+        return item;
+
+    menu = [[NSApplication sharedApplication] mainMenu];
+    return findMenuItemForViewInMenu(menu, self);
 }
 
 - (NSString *) toolTip {
@@ -1979,7 +2006,7 @@ static void postFrameChange(NSView *self) {
 }
 
 - (void) setFrameCenterRotation: (CGFloat) angle {
-    NSUnimplementedMethod();
+    (void) angle;
 }
 
 - (void) setBounds: (NSRect) bounds {
@@ -2803,7 +2830,8 @@ static char inputContextKey;
 - (BOOL) enterFullScreenMode: (NSScreen *) screen
                  withOptions: (NSDictionary *) options
 {
-    NSUnimplementedMethod();
+    (void) screen;
+    (void) options;
     return NO;
 }
 
@@ -2813,7 +2841,7 @@ static char inputContextKey;
 }
 
 - (void) exitFullScreenModeWithOptions: (NSDictionary *) options {
-    NSUnimplementedMethod();
+    (void) options;
 }
 
 - (NSClipView *) _enclosingClipView {
@@ -2892,7 +2920,7 @@ static char inputContextKey;
 }
 
 - (void) scrollClipView: (NSClipView *) clipView toPoint: (NSPoint) newOrigin {
-    NSUnimplementedMethod();
+    [clipView scrollToPoint: newOrigin];
 }
 
 - (BOOL) mouse: (NSPoint) point inRect: (NSRect) rect {
@@ -2900,7 +2928,9 @@ static char inputContextKey;
 }
 
 - (void) reflectScrolledClipView: (NSClipView *) view {
-    NSUnimplementedMethod();
+    NSScrollView *scrollView = [self enclosingScrollView];
+    if (scrollView != nil)
+        [scrollView reflectScrolledClipView: view];
 }
 
 - (void) allocateGState {
@@ -3732,7 +3762,8 @@ static NSView *viewBeingPrinted = nil;
 - (void) getRectsExposedDuringLiveResize: (NSRect) rects
                                    count: (NSInteger *) count
 {
-    NSUnimplementedMethod();
+    if (count != NULL)
+        *count = 0;
 }
 
 - (BOOL) shouldDrawColor {
@@ -4102,12 +4133,10 @@ display_subviews:
 }
 
 - (NSAttributedString *) pageHeader {
-    NSUnimplementedMethod();
     return nil;
 }
 
 - (NSAttributedString *) pageFooter {
-    NSUnimplementedMethod();
     return nil;
 }
 
@@ -4122,11 +4151,9 @@ display_subviews:
 }
 
 - (void) drawSheetBorderWithSize: (NSSize) size {
-    NSUnimplementedMethod();
 }
 
 - (void) drawPageBorderWithSize: (NSSize) size {
-    NSUnimplementedMethod();
 }
 
 - (CGFloat) widthAdjustLimit {
@@ -4317,8 +4344,35 @@ display_subviews:
         slideBack: (BOOL) slideBack
             event: (NSEvent *) event
 {
-    NSUnimplementedMethod();
-    return NO;
+    if (path == nil || event == nil || [self window] == nil ||
+        NSIsEmptyRect(rect) ||
+        ![[NSFileManager defaultManager] fileExistsAtPath: path])
+        return NO;
+
+    NSBitmapImageRep *imageRep =
+            [self bitmapImageRepForCachingDisplayInRect: rect];
+    if (imageRep == nil)
+        return NO;
+
+    NSImage *image = [[NSImage alloc] initWithSize: rect.size];
+    [image addRepresentation: imageRep];
+
+    NSPasteboard *pasteboard =
+            [NSPasteboard pasteboardWithName: NSDragPboard];
+    [pasteboard declareTypes: [NSArray arrayWithObject: NSFilenamesPboardType]
+                       owner: nil];
+    [pasteboard setPropertyList: [NSArray arrayWithObject: path]
+                        forType: NSFilenamesPboardType];
+
+    [self dragImage: image
+                 at: rect.origin
+             offset: NSZeroSize
+              event: event
+         pasteboard: pasteboard
+             source: self
+          slideBack: slideBack];
+    [image release];
+    return YES;
 }
 
 - (BOOL) acceptsFirstResponder {
@@ -4336,19 +4390,16 @@ display_subviews:
 }
 
 - (BOOL) performKeyEquivalent: (NSEvent *) event {
-    int i, count = [_subviews count];
-
-    for (i = 0; i < count; i++) {
-        NSView *check = [_subviews objectAtIndex: i];
-
-        if ([check performKeyEquivalent: event])
+    // Hidden views don't take part, and an action can change the subviews.
+    for (NSView *check in [[_subviews copy] autorelease]) {
+        if (![check isHidden] && [check performKeyEquivalent: event])
             return YES;
     }
     return NO;
 }
 
 - (BOOL) performMnemonic: (NSString *) string {
-    NSUnimplementedMethod();
+    (void) string;
     return NO;
 }
 
@@ -4409,7 +4460,11 @@ display_subviews:
                         slideBack: (BOOL) slideBack
                             event: (NSEvent *) event
 {
-    NSUnimplementedMethod();
+    (void) types;
+    (void) rect;
+    (void) source;
+    (void) slideBack;
+    (void) event;
     return NO;
 }
 
@@ -4474,7 +4529,8 @@ static CGFloat backingScaleFactor(NSView *view) {
 - (void) showDefinitionForAttributedString: (NSAttributedString *) string
                                    atPoint: (NSPoint) origin
 {
-    NSUnimplementedMethod();
+    (void) string;
+    (void) origin;
 }
 
 // No implicit animations: a view animates only what its animations dictionary or an animation group asks for.
@@ -4509,7 +4565,10 @@ static CGFloat backingScaleFactor(NSView *view) {
                     baselineOriginProvider:
                             (NSPoint (^)(NSRange adjustedRange)) originProvider
 {
-    NSUnimplementedMethod();
+    (void) string;
+    (void) range;
+    (void) options;
+    (void) originProvider;
 }
 #endif
 
@@ -4519,7 +4578,8 @@ static CGFloat backingScaleFactor(NSView *view) {
 }
 
 + (IBMetricsTable *) ibLayoutMetrics {
-    NSUnimplementedMethod();
+    // Interface Builder supplies its metrics table at runtime; Cocotron has
+    // no corresponding service.
     return nil;
 }
 
@@ -4723,6 +4783,58 @@ static NSMutableArray *installedViewLayoutGuides(NSView *view, BOOL create) {
             [guide setOwningView: nil];
         layoutInputsChanged(self);
     }
+}
+
+
+// A layer below this view's own changed.
+
+
+
+// Backing layers know their view; others are told here.
+
+
+
+// Runs -updateLayer without the layer changes it makes scheduling another
+// redisplay of this view.
+
+
+
+- (NSArray *) constraintsAffectingLayoutForOrientation:
+        (NSLayoutConstraintOrientation) orientation {
+    // There is no constraint solver, so no constraint is known to affect the
+    // layout of this view.
+    return [NSArray array];
+}
+
+- (BOOL) hasAmbiguousLayout {
+    return NO;
+}
+
+- (void) exerciseAmbiguityInLayout {
+    // Without a constraint solver the layout is never ambiguous, so there is
+    // no alternative frame to switch to.
+}
+
+
+
+
+
+- (CGFloat) _backingScaleFactor {
+    CGFloat scale = 1.0;
+    if (_window != nil)
+        scale = [_window userSpaceScaleFactor];
+    return scale > 0.0 ? scale : 1.0;
+}
+
+- (BOOL) _hasActiveAppearanceIgnoringKeyFocus {
+    NSWindow *window = [self window];
+    return window == nil || [window isMainWindow] || [window isKeyWindow];
+}
+
+// Private AppKit API: drops the adaptor that registers the view's bindings
+// with their editors. Darling's views keep none; Xcode's view controllers
+// call this when they are invalidated.
+- (void) _releaseBindingAdaptor {
 }
 
 @end

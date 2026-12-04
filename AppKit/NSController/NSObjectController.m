@@ -267,4 +267,52 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 - (void) _setContentObject: (id) val {
     [self setContent: val];
 }
+
+
+
+
+
+
+
+
+
+- (void) addObject: (id) object {
+    [self setContent: object];
+}
+
+- (void) removeObject: (id) object {
+    if (object != nil && object == _content)
+        [self setContent: nil];
+}
+
+- (void) add: (id) sender {
+    if (![self canAdd])
+        return;
+    if (![self commitEditing])
+        return;
+
+    id object = [self newObject];
+    [self addObject: object];
+    [object release];
+}
+
+- (void) remove: (id) sender {
+    if (![self canRemove])
+        return;
+    if (![self commitEditing])
+        return;
+
+    NSArray *objects = [[[self selectedObjects] copy] autorelease];
+    for (id object in objects)
+        [self removeObject: object];
+}
+
+
+
+- (void) fetch: (id) sender {
+    NSError *error = nil;
+    [self fetchWithRequest: nil merge: NO error: &error];
+}
+
+
 @end

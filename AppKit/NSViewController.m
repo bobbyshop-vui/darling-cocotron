@@ -338,6 +338,18 @@ NS_EXTRA_SYNTHESIZE_COPY(NSViewController, identifier, _identifier, NSUserInterf
     return YES;
 }
 
+- (void) preferredContentSizeDidChangeForViewController: (NSViewController *) viewController {
+}
+
+- (void) viewWillLayout {
+}
+
+- (void) viewDidLayout {
+}
+
+
+
+
 @end
 
 static BOOL hiddenInHierarchy(NSView *view, NSView *root, NSView *rootSuperview,

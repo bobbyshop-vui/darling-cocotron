@@ -386,6 +386,27 @@ const CGFloat NSStringDrawerLargeDimension = 1000000.;
     return NSMakeSize(width, height);
 }
 
+// The glyphs that fit in the rect the container was sized to. When not even
+// the first line fits (a 13pt label in a 17pt high text field), it is drawn
+// anyway, as on macOS: callers clip to the rect.
+- (NSRange) _glyphRangeToDrawInRect: (NSRect) rect {
+    NSRange glyphRange =
+            [_layoutManager glyphRangeForTextContainer: _textContainer];
+
+    if (glyphRange.length == 0 && [_textStorage length] > 0) {
+        NSRange lineRange = NSMakeRange(0, 0);
+
+        [_textContainer
+                setContainerSize: NSMakeSize(rect.size.width,
+                                             NSStringDrawerLargeDimension)];
+        if ([_layoutManager numberOfGlyphs] > 0)
+            [_layoutManager lineFragmentRectForGlyphAtIndex: 0
+                                             effectiveRange: &lineRange];
+        glyphRange = lineRange;
+    }
+    return glyphRange;
+}
+
 @end
 
 @implementation NSString (NSStringDrawer)

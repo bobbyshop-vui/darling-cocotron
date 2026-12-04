@@ -802,8 +802,9 @@ static BOOL _allowsAutomaticWindowTabbing;
 + (CGFloat) minFrameWidthWithTitle: (NSString *) title
                          styleMask: (NSWindowStyleMask) styleMask
 {
-    NSUnimplementedMethod();
-    return 0;
+    NSRect contentRect = NSMakeRect(0, 0, [title size].width, 0);
+    return [self frameRectForContentRect: contentRect
+                               styleMask: styleMask].size.width;
 }
 
 // The windows that are ordered in, as CoreGraphics lists them: front to back, each by its window number (which is the
@@ -926,7 +927,6 @@ static NSArray *onScreenWindowDescriptions(void) {
 }
 
 + (void) menuChanged: (NSMenu *) menu {
-    NSUnimplementedMethod();
 }
 
 - (void) encodeWithCoder: (NSCoder *) coder {
@@ -1089,7 +1089,7 @@ static NSArray *onScreenWindowDescriptions(void) {
 }
 
 - (NSWindow *) initWithWindowRef: (void *) carbonRef {
-    NSUnimplementedMethod();
+    [self release];
     return nil;
 }
 
@@ -1241,7 +1241,6 @@ static NSArray *onScreenWindowDescriptions(void) {
 }
 
 - (void *) windowRef {
-    NSUnimplementedMethod();
     return NULL;
 }
 
@@ -1301,8 +1300,8 @@ static NSArray *onScreenWindowDescriptions(void) {
 }
 
 - (NSWindowBackingLocation) backingLocation {
-    NSUnimplementedMethod();
-    return 0;
+    // Cocotron uses its default backing store and does not expose its location.
+    return NSWindowBackingLocationDefault;
 }
 
 // minSize and contentMinSize (and maxSize and contentMaxSize) are two views of one limit: the
@@ -2276,8 +2275,7 @@ static NSArray *onScreenWindowDescriptions(void) {
 }
 
 - (NSEventModifierFlags) resizeFlags {
-    NSUnimplementedMethod();
-    return 0;
+    return [[NSDisplay currentDisplay] currentModifierFlags];
 }
 
 - (CGFloat) userSpaceScaleFactor {
@@ -2342,7 +2340,7 @@ static NSArray *onScreenWindowDescriptions(void) {
 }
 
 - (int) gState {
-    NSUnimplementedMethod();
+    // The SDK documents this deprecated value as unused.
     return 0;
 }
 
@@ -2372,8 +2370,21 @@ static NSArray *onScreenWindowDescriptions(void) {
 }
 
 - (NSScreen *) deepestScreen {
-    NSUnimplementedMethod();
-    return 0;
+    NSScreen *deepest = nil;
+    CGFloat deepestArea = 0;
+
+    for (NSScreen *screen in [NSScreen screens]) {
+        NSRect intersection = NSIntersectionRect([screen frame], _frame);
+        CGFloat area = intersection.size.width * intersection.size.height;
+        if (area > 0 &&
+            (deepest == nil || [screen depth] > [deepest depth] ||
+             ([screen depth] == [deepest depth] && area > deepestArea))) {
+            deepest = screen;
+            deepestArea = area;
+        }
+    }
+
+    return deepest != nil ? deepest : [NSScreen deepestScreen];
 }
 
 // The color space the window's content is in. Without one set (or after setting
@@ -3330,15 +3341,12 @@ static NSRect constrainRectToScreen(NSRect rect, NSScreen *screen) {
 }
 
 - (void) cacheImageInRect: (NSRect) rect {
-    NSUnimplementedMethod();
 }
 
 - (void) restoreCachedImage {
-    NSUnimplementedMethod();
 }
 
 - (void) discardCachedImage {
-    NSUnimplementedMethod();
 }
 
 - (BOOL) areCursorRectsEnabled {
@@ -4285,8 +4293,14 @@ static NSRect constrainRectToScreen(NSRect rect, NSScreen *screen) {
 - validRequestorForSendType: (NSString *) sendType
                  returnType: (NSString *) returnType
 {
-    NSUnimplementedMethod();
-    return nil;
+    id requestor = nil;
+    if (_firstResponder != self) {
+        requestor = [_firstResponder validRequestorForSendType: sendType
+                                                    returnType: returnType];
+    }
+    if (requestor != nil)
+        return requestor;
+    return [super validRequestorForSendType: sendType returnType: returnType];
 }
 
 - (void) update {
@@ -4712,21 +4726,7 @@ static const NSTimeInterval FullScreenConfirmationTimeout = 3.0;
 }
 
 #if 0
-- (void) keyDown: (NSEvent *) event {
-    if (![self performKeyEquivalent: event]) {
-        NSString *characters = [event charactersIgnoringModifiers];
 
-        if ([characters isEqualToString: @" "]) {
-            [_firstResponder tryToPerform: @selector(performClick:) with: nil];
-        } else if ([characters isEqualToString: @"\t"]) {
-            if ([event modifierFlags] & NSShiftKeyMask) {
-                [self selectPreviousKeyView: nil];
-            } else {
-                [self selectNextKeyView:nil];
-            }
-        }
-    }
-}
 #endif
 
 - (void) _resizeWithOldMenuViewSize: (NSSize) oldSize {
@@ -5919,6 +5919,101 @@ static inline NSRect scaleWindowRect(NSRect rect, CGFloat scale) {
 
 - (void) endSheet: (NSWindow *) sheet returnCode: (NSInteger) returnCode {
     [NSApp endSheet: sheet returnCode: returnCode];
+}
+
+
+
+- (id) handleCloseScriptCommand: (id) command {
+    [self performClose: nil];
+    return nil;
+}
+
+
+
+
+- (void) addTabbedWindow: (NSWindow *) window ordered: (NSWindowOrderingMode) ordered {
+    if (window == nil || window == self)
+        return;
+    NSWindowTabGroup *group = [self tabGroup];
+    NSArray *windows = [group windows];
+    NSUInteger index = [windows indexOfObjectIdenticalTo: self];
+    BOOL visible = [self isVisible];
+    [group insertWindow: window atIndex: (ordered == NSWindowBelow) ? index : index + 1];
+    if (visible) {
+        // The new tab becomes the selected one and takes over the frame.
+        [group setSelectedWindow: self];
+        [group setSelectedWindow: window];
+    }
+}
+
+- (void) _selectTabAtOffset: (NSInteger) offset {
+    NSArray *windows = [[self tabGroup] windows];
+    NSUInteger count = [windows count];
+    if (count < 2)
+        return;
+    NSUInteger index = [windows indexOfObjectIdenticalTo: self];
+    if (index == NSNotFound)
+        return;
+    index = (index + count + offset) % count;
+    [[self tabGroup] setSelectedWindow: [windows objectAtIndex: index]];
+}
+
+
+- (void) mergeAllWindows: (id) sender {
+    NSWindowTabGroup *group = [self tabGroup];
+    NSString *identifier = [self tabbingIdentifier];
+    for (NSWindow *other in [NSApp windows]) {
+        if (other == self || [other tabbingMode] == NSWindowTabbingModeDisallowed)
+            continue;
+        if ([other tabGroup] == group || ![other isVisible])
+            continue;
+        if (![[other tabbingIdentifier] isEqualToString: identifier])
+            continue;
+        [group addWindow: other];
+        [other orderOut: nil];
+    }
+}
+
+
+
+
+
+// Darling draws no separator between the title bar and the content.
+- (void) setShowsContentSeparator: (BOOL) showsSeparator
+                          forEdge: (NSRectEdge) edge {
+}
+
+// The window that hosts the toolbar; Darling has no separate full screen
+// toolbar window.
+- (NSWindow *) _windowForToolbar {
+    return self;
+}
+
+// Darling has no window tabbing, so a window is its own selected tab.
+- (NSWindow *) _currentlySelectedTabbedWindow {
+    return self;
+}
+
+
+
+// Full screen toolbars never auto-hide in Darling.
+- (void) _disableFullScreenAutohiding {
+}
+
+- (void) _enableFullScreenAutohiding {
+}
+
+// Controls always draw active in Darling's windows.
+- (void) _setForceActiveControls: (BOOL) forceActive {
+}
+
+// Whether the window draws as key: it is key, or its sheet is.
+- (BOOL) hasKeyAppearance {
+    return [self isKeyWindow] || [[self attachedSheet] isKeyWindow];
+}
+
+- (BOOL) hasMainAppearance {
+    return [self isMainWindow] || [self hasKeyAppearance];
 }
 
 @end

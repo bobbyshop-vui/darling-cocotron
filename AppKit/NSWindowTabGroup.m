@@ -79,4 +79,12 @@
 - (void) removeWindow: (NSWindow *) window {
 }
 
+- (instancetype)init
+{
+    return [self initWithIdentifier:@""];
+}
+
+
+
+
 @end

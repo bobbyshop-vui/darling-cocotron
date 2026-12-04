@@ -1505,4 +1505,13 @@ static const NSLayoutPriority SizingPriority = 249;
     [super updateConstraints];
 }
 
+
+
+- (NSValue *)_keyForView:(NSView *)view
+{
+    return [NSValue valueWithNonretainedObject:view];
+}
+
+
+
 @end

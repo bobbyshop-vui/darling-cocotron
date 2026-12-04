@@ -622,7 +622,7 @@ static NSMutableDictionary *cellClassDictionary = nil;
 
 // Hmm, shouldn't this just noop?
 - (void) performClick: sender {
-    //   NSUnimplementedMethod();
+    [_cell performClick: sender];
 }
 
 // The target and argument bindings name a message of their own, sent with
@@ -945,5 +945,21 @@ static NSMutableDictionary *cellClassDictionary = nil;
 - (void) discardEditing {
     [self abortEditing];
 }
+
+- (NSWritingDirection) baseWritingDirection {
+    return [_cell baseWritingDirection];
+}
+
+- (void) setBaseWritingDirection: (NSWritingDirection) direction {
+    [_cell setBaseWritingDirection: direction];
+    [self setNeedsDisplay: YES];
+}
+
+
+
+- (void) drawWithExpansionFrame: (NSRect) contentFrame inView: (NSView *) view {
+    [_cell drawInteriorWithFrame: contentFrame inView: view];
+}
+
 
 @end

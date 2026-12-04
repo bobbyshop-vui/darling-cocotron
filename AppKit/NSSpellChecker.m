@@ -222,11 +222,15 @@ static NSSpellChecker *shared = nil;
 - (void) updateSpellingPanelWithGrammarString: (NSString *) problemString
                                        detail: (NSDictionary *) detail
 {
-    NSUnimplementedMethod();
+    (void) detail;
+    [[self _spellingViewController]
+            updateSpellingPanelWithMisspelledWord: problemString];
 }
 
 - (void) updatePanels {
-    NSUnimplementedMethod();
+    if (_spellingViewController != nil)
+        [_spellingViewController
+                performSelector: @selector(reloadGuessesForCurrentWord)];
 }
 
 - (NSView *) accessoryView {
@@ -237,7 +241,6 @@ static NSSpellChecker *shared = nil;
     view = [view retain];
     [_accessoryView release];
     _accessoryView = view;
-    NSUnimplementedMethod();
 }
 
 - (NSViewController *) substitutionsPanelAccessoryViewController {
@@ -525,7 +528,7 @@ static NSString *candidateReplacement(NSString *word) {
 }
 
 - (void) closeSpellDocumentWithTag: (NSInteger) tag {
-    NSUnimplementedMethod();
+    [_tagToData removeObjectForKey: [NSNumber numberWithInteger: tag]];
 }
 
 - (void) ignoreWord: (NSString *) word inSpellDocumentWithTag: (NSInteger) tag {
@@ -543,7 +546,8 @@ static NSString *candidateReplacement(NSString *word) {
 }
 
 - (void) setWordFieldStringValue: (NSString *) string {
-    NSUnimplementedMethod();
+    [[self _spellingViewController]
+            updateSpellingPanelWithMisspelledWord: string];
 }
 
 - (void) updateSpellingPanelWithMisspelledWord: (NSString *) word {
@@ -575,7 +579,10 @@ static NSString *candidateReplacement(NSString *word) {
 }
 
 - (void) unlearnWord: (NSString *) word {
-    NSUnimplementedMethod();
+    [_learnedWords removeObject: word];
+    [[[self class] _currentSpellEngine]
+            didForgetWord: word
+               inLanguage: [self language] ?: [self currentLanguage]];
 }
 
 - (void) learnWord: (NSString *) word {
@@ -583,13 +590,12 @@ static NSString *candidateReplacement(NSString *word) {
 }
 
 - (NSArray *) userQuotesArrayForLanguage: (NSString *) language {
-    NSUnimplementedMethod();
-    return 0;
+    (void) language;
+    return [NSArray arrayWithObjects: @"“", @"”", @"‘", @"’", nil];
 }
 
 - (NSDictionary *) userReplacementsDictionary {
-    NSUnimplementedMethod();
-    return 0;
+    return [NSDictionary dictionary];
 }
 
 #pragma mark -
@@ -651,7 +657,8 @@ static NSString *candidateReplacement(NSString *word) {
                      completionHandler: (void (^)(NSString *acceptedString))
                                                 completionBlock
 {
-    NSUnimplementedMethod();
+    if (completionBlock != nil)
+        completionBlock(nil);
 }
 #endif
 
@@ -660,8 +667,12 @@ static NSString *candidateReplacement(NSString *word) {
                              language: (NSString *) language
                inSpellDocumentWithTag: (NSInteger) tag
 {
-    NSUnimplementedMethod();
-    return 0;
+    NSArray *guesses = [self guessesForWordRange: range
+                                        inString: string
+                                        language: language
+                          inSpellDocumentWithTag: tag];
+
+    return ([guesses count] > 0) ? [guesses objectAtIndex: 0] : nil;
 }
 
 - (void) recordResponse: (NSCorrectionResponse) response
@@ -670,7 +681,11 @@ static NSString *candidateReplacement(NSString *word) {
                       language: (NSString *) language
         inSpellDocumentWithTag: (NSInteger) tag
 {
-    NSUnimplementedMethod();
+    (void) response;
+    (void) correction;
+    (void) word;
+    (void) language;
+    (void) tag;
 }
 
 - (void) dismissCorrectionIndicatorForView: (NSView *) view {

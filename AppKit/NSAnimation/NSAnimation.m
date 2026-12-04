@@ -81,7 +81,7 @@ static void removeLink(NSAnimation *trigger, NSAnimation *dependent, BOOL stop) 
 {
     _duration = duration;
     _curve = curve;
-    _frameRate = 10;
+    _frameRate = 30;
     _blockingMode = NSAnimationBlocking;
     _delegate = nil;
     _progressMarks = [NSMutableArray new];
@@ -358,12 +358,12 @@ static void removeLink(NSAnimation *trigger, NSAnimation *dependent, BOOL stop) 
         progress = MAX(0.0, MIN(1.0, progress));
         [self setCurrentProgress: progress];
 
-        if (progress >= 1.0) {
+        // (the last step may have stopped the animation already)
+        if (progress >= 1.0 && _isAnimating) {
+            [self _finishAnimating];
             if ([_delegate respondsToSelector: @selector(animationDidEnd:)])
                 [_delegate performSelector: @selector(animationDidEnd:)
                                 withObject: self];
-
-            [self stopAnimation];
         }
     }
 }
@@ -371,7 +371,7 @@ static void removeLink(NSAnimation *trigger, NSAnimation *dependent, BOOL stop) 
 - (void) timer: (NSTimer *) timer {
     NSTimeInterval currentTime = [NSDate timeIntervalSinceReferenceDate];
     NSTimeInterval elapsedTime = currentTime - _startTime;
-    CGFloat progress = elapsedTime / _duration;
+    CGFloat progress = (_duration > 0) ? elapsedTime / _duration : 1.0;
 
     [self _setCurrentProgressAndEndIfNeeded: progress];
 }
@@ -431,10 +431,10 @@ static void removeLink(NSAnimation *trigger, NSAnimation *dependent, BOOL stop) 
 
 - (void) stopAnimation {
     if (_isAnimating) {
-        _isAnimating = NO;
-        [_timer invalidate];
-        _timer = nil;
-        [self autorelease];
+        [self _finishAnimating];
+        if ([_delegate respondsToSelector: @selector(animationDidStop:)])
+            [_delegate performSelector: @selector(animationDidStop:)
+                            withObject: self];
     }
 }
 
@@ -464,6 +464,76 @@ static void removeLink(NSAnimation *trigger, NSAnimation *dependent, BOOL stop) 
 
     NS_EXTRA(NSAnimation, self)->_stopAnimation = animation;
     addLink(animation, self, progress, YES);
+}
+
+- initWithCoder: (NSCoder *) coder {
+    NSTimeInterval duration = 0.5;
+    NSAnimationCurve curve = NSAnimationEaseInOut;
+
+    if ([coder allowsKeyedCoding]) {
+        if ([coder containsValueForKey: @"NSDuration"])
+            duration = [coder decodeDoubleForKey: @"NSDuration"];
+        if ([coder containsValueForKey: @"NSAnimationCurve"])
+            curve = (NSAnimationCurve)[coder
+                    decodeIntegerForKey: @"NSAnimationCurve"];
+    }
+
+    self = [self initWithDuration: duration animationCurve: curve];
+    if (self == nil)
+        return nil;
+
+    if ([coder allowsKeyedCoding]) {
+        if ([coder containsValueForKey: @"NSFrameRate"])
+            _frameRate = [coder decodeFloatForKey: @"NSFrameRate"];
+        if ([coder containsValueForKey: @"NSAnimationBlockingMode"])
+            _blockingMode = (NSAnimationBlockingMode)[coder
+                    decodeIntegerForKey: @"NSAnimationBlockingMode"];
+        if ([coder containsValueForKey: @"NSProgressMarks"]) {
+            NSArray *marks = [coder decodeObjectForKey: @"NSProgressMarks"];
+            if (marks != nil) {
+                [_progressMarks release];
+                _progressMarks = [marks mutableCopy];
+            }
+        }
+    }
+    return self;
+}
+
+- (void) encodeWithCoder: (NSCoder *) coder {
+    if ([coder allowsKeyedCoding]) {
+        [coder encodeDouble: _duration forKey: @"NSDuration"];
+        [coder encodeInteger: _curve forKey: @"NSAnimationCurve"];
+        [coder encodeFloat: _frameRate forKey: @"NSFrameRate"];
+        [coder encodeInteger: _blockingMode forKey: @"NSAnimationBlockingMode"];
+        [coder encodeObject: _progressMarks forKey: @"NSProgressMarks"];
+    }
+}
+
+
+- (void) _runThreadedAnimation {
+    NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+    NSRunLoop *runLoop = [NSRunLoop currentRunLoop];
+    _timer = [NSTimer timerWithTimeInterval: 1.0 / _frameRate
+                                     target: self
+                                   selector: @selector(timer:)
+                                   userInfo: nil
+                                    repeats: YES];
+    [runLoop addTimer: _timer forMode: NSAnimationRunLoopMode];
+
+    while (_isAnimating)
+        [runLoop runMode: NSAnimationRunLoopMode
+              beforeDate: [NSDate dateWithTimeIntervalSinceNow: _duration]];
+
+    [pool drain];
+}
+
+- (void) _finishAnimating {
+    if (_isAnimating) {
+        _isAnimating = NO;
+        [_timer invalidate];
+        _timer = nil;
+        [self autorelease];
+    }
 }
 
 @end

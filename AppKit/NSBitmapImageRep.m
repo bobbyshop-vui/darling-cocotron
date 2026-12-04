@@ -80,12 +80,39 @@ NSBitmapImageRepPropertyKey NSImageCurrentFrame = @"NSImageCurrentFrame";
 + (void) getTIFFCompressionTypes: (const NSTIFFCompression **) types
                            count: (int *) count
 {
-    NSUnimplementedMethod();
+    static const NSTIFFCompression compressionTypes[] = {
+        NSTIFFCompressionNone, NSTIFFCompressionCCITTFAX3,
+        NSTIFFCompressionCCITTFAX4, NSTIFFCompressionLZW,
+        NSTIFFCompressionPackBits
+    };
+
+    if (types != NULL)
+        *types = compressionTypes;
+    if (count != NULL)
+        *count = sizeof(compressionTypes) / sizeof(compressionTypes[0]);
 }
 
 + (NSString *) localizedNameForTIFFCompressionType: (NSTIFFCompression) type {
-    NSUnimplementedMethod();
-    return nil;
+    switch (type) {
+    case NSTIFFCompressionNone:
+        return NSLocalizedString(@"None", nil);
+    case NSTIFFCompressionCCITTFAX3:
+        return NSLocalizedString(@"CCITT Fax 3", nil);
+    case NSTIFFCompressionCCITTFAX4:
+        return NSLocalizedString(@"CCITT Fax 4", nil);
+    case NSTIFFCompressionLZW:
+        return NSLocalizedString(@"LZW", nil);
+    case NSTIFFCompressionJPEG:
+        return NSLocalizedString(@"JPEG", nil);
+    case NSTIFFCompressionNEXT:
+        return NSLocalizedString(@"NeXT", nil);
+    case NSTIFFCompressionPackBits:
+        return NSLocalizedString(@"PackBits", nil);
+    case NSTIFFCompressionOldJPEG:
+        return NSLocalizedString(@"Old JPEG", nil);
+    default:
+        return nil;
+    }
 }
 
 + (NSData *) TIFFRepresentationOfImageRepsInArray: (NSArray *) array {
@@ -919,8 +946,17 @@ NSBitmapImageRepPropertyKey NSImageCurrentFrame = @"NSImageCurrentFrame";
 }
 
 - (BOOL) canBeCompressedUsing: (NSTIFFCompression) compression {
-    NSUnimplementedMethod();
-    return NO;
+    switch (compression) {
+    case NSTIFFCompressionNone:
+    case NSTIFFCompressionLZW:
+    case NSTIFFCompressionPackBits:
+        return YES;
+    case NSTIFFCompressionCCITTFAX3:
+    case NSTIFFCompressionCCITTFAX4:
+        return _bitsPerSample == 1 && _samplesPerPixel == 1 && !_hasAlpha;
+    default:
+        return NO;
+    }
 }
 
 - (NSData *) representationUsingType: (NSBitmapImageFileType) type
@@ -1320,5 +1356,6 @@ NSBitmapImageRepPropertyKey NSImageCurrentFrame = @"NSImageCurrentFrame";
     NS_EXTRA(NSBitmapImageRep, rep)->_colorSpace = [newSpace retain];
     return rep;
 }
+
 
 @end

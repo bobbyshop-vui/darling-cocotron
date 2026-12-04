@@ -1040,6 +1040,24 @@ static BOOL scrollerJumpsToClickedSpot(void) {
     }
 }
 
++ (BOOL) isCompatibleWithOverlayScrollers {
+    // Overlay scrollers are only usable by classes that do not customise the
+    // drawing of the knob or the slot.
+    Class base = [NSScroller class];
+    if (self == base)
+        return YES;
+    return class_getMethodImplementation(self, @selector(drawKnob)) ==
+                   class_getMethodImplementation(base, @selector(drawKnob)) &&
+           class_getMethodImplementation(
+                   self, @selector(drawKnobSlotInRect:highlight:)) ==
+                   class_getMethodImplementation(
+                           base, @selector(drawKnobSlotInRect:highlight:));
+}
+
+- (NSInteger) _overlayScrollerState {
+    return 2; // all parts shown
+}
+
 @end
 
 NSNotificationName const NSPreferredScrollerStyleDidChangeNotification = @"NSPreferredScrollerStyleDidChangeNotification";

@@ -147,4 +147,17 @@
     return [url lastPathComponent];
 }
 
+
+- (BOOL) isDirectoryItem: (NSURL *) url {
+    BOOL isDirectory = NO;
+    return [_fileManager fileExistsAtPath: [url path]
+                              isDirectory: &isDirectory] &&
+           isDirectory;
+}
+
+
+
+
+
+
 @end

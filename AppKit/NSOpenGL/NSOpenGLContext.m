@@ -459,7 +459,7 @@ static void _swapNotification(CFNotificationCenterRef center, void *observer, CF
                height: (long) height
              rowbytes: (long) rowbytes
 {
-    NSUnimplementedMethod();
+    // The EGL CGL backend does not provide the legacy software offscreen path.
 }
 
 - (void) setPixelBuffer: (NSOpenGLPixelBuffer *) pixelBuffer
@@ -473,7 +473,7 @@ static void _swapNotification(CFNotificationCenterRef center, void *observer, CF
 - (void) setTextureImageToPixelBuffer: (NSOpenGLPixelBuffer *) pixelBuffer
                           colorBuffer: (unsigned long) source
 {
-    NSUnimplementedMethod();
+    // Darling's CGL backend does not implement CGLTexImagePBuffer.
 }
 
 - (BOOL) _drawableAttachmentSucceeded {
@@ -537,14 +537,37 @@ static void _swapNotification(CFNotificationCenterRef center, void *observer, CF
 - (void) copyAttributesFromContext: (NSOpenGLContext *) context
                           withMask: (unsigned long) mask
 {
-    NSUnimplementedMethod();
+    // The CGL backend has no context-state copy operation.
 }
 
 - (void) createTexture: (unsigned long) identifier
               fromView: (NSView *) view
         internalFormat: (unsigned long) internalFormat
 {
-    NSUnimplementedMethod();
+    NSRect bounds = [view bounds];
+    NSBitmapImageRep *image = [view bitmapImageRepForCachingDisplayInRect: bounds];
+    if (image == nil)
+        return;
+
+    [view cacheDisplayInRect: bounds toBitmapImageRep: image];
+
+    NSOpenGLContext *previousContext = [NSOpenGLContext currentContext];
+    [self makeCurrentContext];
+    if (identifier == GL_TEXTURE_1D) {
+        glTexImage1D((GLenum) identifier, 0, (GLint) internalFormat,
+                     (GLsizei) [image pixelsWide], 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     [image bitmapData]);
+    } else {
+        glTexImage2D((GLenum) identifier, 0, (GLint) internalFormat,
+                     (GLsizei) [image pixelsWide], (GLsizei) [image pixelsHigh],
+                     0, GL_RGBA, GL_UNSIGNED_BYTE, [image bitmapData]);
+    }
+    if (previousContext != self) {
+        if (previousContext != nil)
+            [previousContext makeCurrentContext];
+        else
+            [NSOpenGLContext clearCurrentContext];
+    }
 }
 
 - (void) flushBuffer {
@@ -560,6 +583,10 @@ static void _swapNotification(CFNotificationCenterRef center, void *observer, CF
     // had the subwindow present the frame.
     if (CGLFlushDrawable(_glContext) == kCGLNoError && !NS_EXTRA(NSOpenGLContext, self)->_presentObserved)
         [NS_EXTRA(NSOpenGLContext, self)->_subwindow flush];
+}
+
+- (NSOpenGLPixelFormat *) pixelFormat {
+    return _pixelFormat;
 }
 
 @end

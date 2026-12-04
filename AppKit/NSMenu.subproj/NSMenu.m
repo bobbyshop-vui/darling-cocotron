@@ -931,6 +931,20 @@ static BOOL validateItem(NSMenu *menu, NSMenuItem *item) {
     return nil;
 }
 
+
+
+
+
+
+
+
+
+
+- (void) sizeToFit {
+    // The size of a menu is always computed from its current items when it is
+    // presented (see -size), so there is no cached layout to refresh.
+}
+
 @end
 
 // An alternate goes with the item right before it in the menu when the two

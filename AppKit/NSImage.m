@@ -1817,7 +1817,7 @@ static CGFloat repScale(NSImageRep *rep, NSSize imageSize) {
            operation: (NSCompositingOperation) operation
             fraction: (CGFloat) fraction
 {
-    NSSize size = [self size];
+    NSSize size = NSIsEmptyRect(source) ? [self size] : source.size;
 
     [self drawInRect: NSMakeRect(point.x, point.y, size.width, size.height)
              fromRect: source

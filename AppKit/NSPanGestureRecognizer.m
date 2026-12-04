@@ -215,4 +215,17 @@ static NSPoint vectorFromView(NSPoint vector, NSView *view) {
     [super reset];
 }
 
+
+/* _translation and _velocity are kept in window coordinates. */
+- (NSPoint) _convertVector: (NSPoint) v toView: (NSView *) view {
+    if (view == nil)
+        return v;
+    NSPoint o = [view convertPoint: NSZeroPoint fromView: nil];
+    NSPoint p = [view convertPoint: v fromView: nil];
+    return NSMakePoint(p.x - o.x, p.y - o.y);
+}
+
+
+
+
 @end

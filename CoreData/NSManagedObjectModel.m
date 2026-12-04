@@ -233,6 +233,10 @@ static NSMutableSet *LiveModels;
     [_configurations setObject: entities forKey: configuration];
 }
 
+- (NSDictionary *) fetchRequestTemplatesByName {
+    return [NSDictionary dictionaryWithDictionary: _fetchRequestTemplates];
+}
+
 - (NSFetchRequest *) fetchRequestTemplateForName: (NSString *) name {
     return [_fetchRequestTemplates objectForKey: name];
 }

@@ -35,6 +35,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import "NSKeyValueBinding/NSBinder.h"
 #import <Foundation/NSKeyedArchiver.h>
 
+extern void NSSetFocusRingStyle(NSFocusRingPlacement placement);
+
 NSString *const NSOutlineViewItemWillExpandNotification =
         @"NSOutlineViewItemWillExpandNotification";
 NSString *const NSOutlineViewItemDidExpandNotification =
@@ -1473,6 +1475,126 @@ static void loadItemIntoMapTables(NSOutlineView *self, id item,
                 willDisplayCell: cell
                  forTableColumn: column
                            item: [self itemAtRow: row]];
+}
+
+- (NSInteger) numberOfChildrenOfItem: (id) item {
+    return numberOfChildrenOfItemAndReload(self, item, YES);
+}
+
+- (id) child: (NSInteger) index ofItem: (id) item {
+    return childOfItemAtIndex(self, item, index);
+}
+
+- (NSInteger) childIndexForItem: (id) item {
+    if (item == nil)
+        return -1;
+
+    id parent = [self parentForItem: item];
+    NSInteger i, count = numberOfChildrenOfItemAndReload(self, parent, YES);
+
+    for (i = 0; i < count; i++) {
+        id child = childOfItemAtIndex(self, parent, i);
+
+        if (child == item || [child isEqual: item])
+            return i;
+    }
+    return -1;
+}
+
+// Rows of 'item' and of all of its currently displayed descendants.
+
+
+- (void) insertRowsAtIndexes: (NSIndexSet *) indexes
+               withAnimation: (NSTableViewAnimationOptions) animationOptions {
+    [self _resetMapTables];
+    [self invalidateRowCache];
+    [super insertRowsAtIndexes: indexes withAnimation: animationOptions];
+}
+
+- (void) removeRowsAtIndexes: (NSIndexSet *) indexes
+               withAnimation: (NSTableViewAnimationOptions) animationOptions {
+    [self _resetMapTables];
+    [self invalidateRowCache];
+    [super removeRowsAtIndexes: indexes withAnimation: animationOptions];
+}
+
+- (void) moveRowAtIndex: (NSInteger) oldIndex toIndex: (NSInteger) newIndex {
+    [self _resetMapTables];
+    [self invalidateRowCache];
+    [super moveRowAtIndex: oldIndex toIndex: newIndex];
+}
+
+- (NSCell *) _dataCellForTableColumn: (NSTableColumn *) column
+                                 row: (NSInteger) row
+{
+    NSCell *cell = nil;
+
+    if ([_delegate respondsToSelector: @selector
+                   (outlineView:dataCellForTableColumn:item:)])
+        cell = [_delegate outlineView: self
+                dataCellForTableColumn: column
+                                  item: [self itemAtRow: row]];
+
+    return cell != nil ? cell : [column dataCellForRow: row];
+}
+
+- (BOOL) _isViewBased {
+    return [_delegate respondsToSelector: @selector
+                      (outlineView:viewForTableColumn:item:)];
+}
+
+- (id) _rowViewItemAtRow: (NSInteger) row {
+    return row < [self numberOfRows] ? [self itemAtRow: row] : nil;
+}
+
+- (NSInteger) _rowOfRowViewItem: (id) item {
+    if ([self numberOfRows] == 0)
+        return -1;
+    NSInteger row = [self rowForItem: item];
+    return [self itemAtRow: row] == item ? row : -1;
+}
+
+- (NSView *) _delegateViewForTableColumn: (NSTableColumn *) column
+                                     row: (NSInteger) row
+{
+    return [_delegate outlineView: self
+               viewForTableColumn: column
+                             item: [self itemAtRow: row]];
+}
+
+- (BOOL) _delegateIsGroupRow: (NSInteger) row {
+    return [_delegate respondsToSelector: @selector(outlineView:isGroupItem:)] &&
+           [_delegate outlineView: self isGroupItem: [self itemAtRow: row]];
+}
+
+- (NSRect) _frameOfDisclosureMarkerAtRow: (NSInteger) row {
+    id item = [self itemAtRow: row];
+
+    if (item == nil || ![self isExpandable: item])
+        return NSZeroRect;
+    if ([_delegate respondsToSelector: @selector(outlineView:
+                                               shouldShowOutlineCellForItem:)] &&
+        ![_delegate outlineView: self shouldShowOutlineCellForItem: item])
+        return NSZeroRect;
+    return [self frameOfOutlineCellAtRow: row];
+}
+
+- (void) _drawDisclosureMarkerAtRow: (NSInteger) row
+                             inRect: (NSRect) rect
+                             ofView: (NSView *) view
+{
+    id item = [self itemAtRow: row];
+    if (item == nil)
+        return;
+    [_markerCell setState: isItemExpanded(self, item) ? NSOnState : NSOffState];
+    if ([_delegate respondsToSelector: @selector
+                   (outlineView:willDisplayOutlineCell:forTableColumn:item:)])
+        [_delegate outlineView: self
+                willDisplayOutlineCell: _markerCell
+                        forTableColumn: _outlineTableColumn
+                                  item: item];
+    [_markerCell setControlView: self];
+    [_markerCell drawWithFrame: rect inView: view];
 }
 
 @end

@@ -440,4 +440,31 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 - (void) restoreUserActivityState: (NSUserActivity *) userActivity {
 }
 
+- (void) quickLookWithEvent: (NSEvent *) event {
+    [_nextResponder quickLookWithEvent: event];
+}
+
+- (void) smartMagnifyWithEvent: (NSEvent *) event {
+    [_nextResponder smartMagnifyWithEvent: event];
+}
+
+- (BOOL) wantsScrollEventsForSwipeTrackingOnAxis: (NSInteger) axis {
+    return NO;
+}
+
+- (BOOL) validateProposedFirstResponder: (NSResponder *) responder
+                               forEvent: (NSEvent *) event {
+    return YES;
+}
+
+- (void) performTextFinderAction: (id) sender {
+    [_nextResponder tryToPerform: _cmd with: sender];
+}
+
+- (void) newWindowForTab: (id) sender {
+    [_nextResponder tryToPerform: _cmd with: sender];
+}
+
+
+
 @end

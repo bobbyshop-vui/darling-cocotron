@@ -113,6 +113,21 @@
                                        (unsigned long) _phase, NSStringFromPoint(_location), [_view class]];
 }
 
+- (instancetype)init {
+    return [self initWithIdentity:nil
+                            phase:NSTouchPhaseBegan
+               normalizedPosition:NSZeroPoint
+                          resting:NO
+                           device:nil
+                       deviceSize:NSZeroSize
+                             type:NSTouchTypeIndirect
+                   locationInView:NSZeroPoint
+           previousLocationInView:NSZeroPoint
+                             view:nil];
+}
+
+
+
 @end
 
 @implementation NSEvent_touch

@@ -26,6 +26,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <Foundation/NSIndexSet.h>
 #import <Foundation/NSKeyValueCoding.h>
 #import <Foundation/NSKeyValueObserving.h>
+#import <Foundation/NSComparisonPredicate.h>
+#import <Foundation/NSCompoundPredicate.h>
+#import <Foundation/NSExpression.h>
 #import <Foundation/NSPredicate.h>
 #import <Foundation/NSSet.h>
 #import <Foundation/NSSortDescriptor.h>
@@ -181,6 +184,12 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     return self;
 }
 
+// As in AppKit, -init is -initWithContent: nil, so controllers made in code
+// get the same defaults (avoid empty selection, select inserted objects...).
+- (id) init {
+    return [self initWithContent: nil];
+}
+
 - (id) initWithContent: (id) content {
     if ((self = [super init])) {
         _flags.avoidsEmptySelection = YES;
@@ -306,7 +315,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 }
 
 - (void) _setContentArrayForMultipleSelection: (id) value {
-    NSUnimplementedMethod();
+    [self setContent: value];
 }
 
 - (void) _setContentArray: (id) value {
@@ -406,6 +415,20 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     return _flags.selectsInsertedObjects;
 }
 
+// -setSelectionIndexes: returns BOOL (as in real AppKit), which KVO cannot auto-notify; it posts
+// willChange/didChange itself, so switch the automatic notification off.
++ (BOOL) automaticallyNotifiesObserversOfSelectionIndexes {
+    return NO;
+}
+
++ (BOOL) automaticallyNotifiesObserversOfSelectionIndex {
+    return NO;
+}
+
++ (BOOL) automaticallyNotifiesObserversOfSelectedObjects {
+    return NO;
+}
+
 - (BOOL) setSelectionIndexes: (NSIndexSet *) value {
 
     if (_flags.avoidsEmptySelection && [value count] == 0 &&
@@ -485,12 +508,21 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     return selectionChanged;
 }
 
+// Selection indexes past the arranged objects (a selection made before the
+// content arrived) select nothing.
 - (NSArray *) selectedObjects {
-    id idxs = [self selectionIndexes];
-    if (idxs) {
-        return [[self arrangedObjects] objectsAtIndexes: idxs];
+    NSIndexSet *indexes = [self selectionIndexes];
+    NSArray *arranged = [self arrangedObjects];
+    NSUInteger count = [arranged count];
+
+    if (indexes == nil || count == 0)
+        return [NSArray array];
+    if ([indexes lastIndex] >= count) {
+        NSMutableIndexSet *valid = [[indexes mutableCopy] autorelease];
+        [valid removeIndexesInRange: NSMakeRange(count, NSNotFound - count)];
+        indexes = valid;
     }
-    return [NSArray array];
+    return [arranged objectsAtIndexes: indexes];
 }
 
 - (BOOL) addSelectedObjects: (NSArray *) objects {
@@ -597,7 +629,18 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     }
 }
 
+// Like AppKit, a controller without content starts an empty mutable array
+// when objects are inserted (Xcode fills its navigator chooser with
+// -addObject: on a fresh controller).
+- (void) _ensureContent {
+    if (_content == nil)
+        [super setContent: [NSMutableArray array]];
+    if (_arrangedObjects == nil)
+        [self rearrangeObjects];
+}
+
 - (void) insertObject: object atArrangedObjectIndex: (unsigned) index {
+    [self _ensureContent];
     if (_flags.clearsFilterPredicateOnInsertion) {
         [self setFilterPredicate: nil];
     }
@@ -609,18 +652,20 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     [self didChangeValueForKey: @"content"];
     [self didChangeValueForKey: @"arrangedObjects"];
 
-    if (_flags.selectsInsertedObjects) {
-        [self addSelectedObjects: [NSArray arrayWithObject: object]];
-    }
-
     if ([self automaticallyRearrangesObjects]) {
         [self rearrangeObjects];
+    }
+
+    // As in AppKit, the inserted object becomes the selection.
+    if (_flags.selectsInsertedObjects) {
+        [self setSelectedObjects: [NSArray arrayWithObject: object]];
     }
 }
 
 - (void) insertObjects: (NSArray *) objects
         atArrangedObjectIndexes: (NSIndexSet *) indices
 {
+    [self _ensureContent];
     if (_flags.clearsFilterPredicateOnInsertion) {
         [self setFilterPredicate: nil];
     }
@@ -641,12 +686,12 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     [self didChangeValueForKey: @"content"];
     [self didChangeValueForKey: @"arrangedObjects"];
 
-    if (_flags.selectsInsertedObjects) {
-        [self addSelectedObjects: objects];
-    }
-
     if ([self automaticallyRearrangesObjects]) {
         [self rearrangeObjects];
+    }
+
+    if (_flags.selectsInsertedObjects) {
+        [self setSelectedObjects: objects];
     }
 }
 
@@ -766,12 +811,47 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 }
 
 - (NSArray *) automaticRearrangementKeyPaths {
-    NSUnimplementedMethod();
-    return nil;
+    NSMutableArray *keyPaths = [NSMutableArray array];
+
+    for (NSSortDescriptor *descriptor in [self sortDescriptors]) {
+        NSString *keyPath = [descriptor key];
+        if (keyPath != nil && ![keyPaths containsObject: keyPath])
+            [keyPaths addObject: keyPath];
+    }
+
+    NSMutableArray *predicates = [NSMutableArray array];
+    if ([self filterPredicate] != nil)
+        [predicates addObject: [self filterPredicate]];
+
+    NSUInteger index = 0;
+    while (index < [predicates count]) {
+        id predicate = [predicates objectAtIndex: index++];
+
+        if ([predicate respondsToSelector: @selector(subpredicates)]) {
+            NSArray *subpredicates = [predicate subpredicates];
+            if (subpredicates != nil)
+                [predicates addObjectsFromArray: subpredicates];
+        } else if ([predicate respondsToSelector: @selector(leftExpression)] &&
+                   [predicate respondsToSelector: @selector(rightExpression)]) {
+            id expressions[] = {[predicate leftExpression],
+                                [predicate rightExpression]};
+            NSUInteger expressionIndex;
+            for (expressionIndex = 0; expressionIndex < 2; expressionIndex++) {
+                id expression = expressions[expressionIndex];
+                if ([expression expressionType] == NSKeyPathExpressionType) {
+                    NSString *keyPath = [expression keyPath];
+                    if (keyPath != nil && ![keyPaths containsObject: keyPath])
+                        [keyPaths addObject: keyPath];
+                }
+            }
+        }
+    }
+
+    return keyPaths;
 }
 
 - (void) didChangeArrangementCriteria {
-    NSUnimplementedMethod();
+    [self rearrangeObjects];
 }
 
 #pragma mark -

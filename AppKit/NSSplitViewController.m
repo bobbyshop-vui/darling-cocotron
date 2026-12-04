@@ -268,4 +268,59 @@ static const char applyingLimitsKey;
     NSLog(@"Stub called: %@ in %@", NSStringFromSelector([anInvocation selector]), [self class]);
 }
 
+- (void) viewDidLoad {
+    /* The split view is the controller's view; item views are added to it as
+       items are inserted. */
+}
+
+- (NSSplitViewItem *) _itemForSubview: (NSView *) subview {
+    for (NSSplitViewItem *item in _splitViewItems) {
+        if ([[item viewController] view] == subview) {
+            return item;
+        }
+    }
+    return nil;
+}
+
+- (BOOL) splitView: (NSSplitView *) splitView
+        canCollapseSubview: (NSView *) subview
+{
+    return [[self _itemForSubview: subview] canCollapse];
+}
+
+- (BOOL) splitView: (NSSplitView *) splitView
+                 shouldCollapseSubview: (NSView *) subview
+        forDoubleClickOnDividerAtIndex: (NSInteger) index
+{
+    NSSplitViewItem *item = [self _itemForSubview: subview];
+    return [item canCollapse] &&
+           [item behavior] == NSSplitViewItemBehaviorSidebar;
+}
+
+- (BOOL) splitView: (NSSplitView *) splitView
+        shouldHideDividerAtIndex: (NSInteger) index
+{
+    return NO;
+}
+
+- (NSRect) splitView: (NSSplitView *) splitView
+           effectiveRect: (NSRect) proposedEffectiveRect
+            forDrawnRect: (NSRect) drawnRect
+        ofDividerAtIndex: (NSInteger) index
+{
+    return proposedEffectiveRect;
+}
+
+
+- (void) toggleSidebar: (id) sender {
+    for (NSSplitViewItem *splitItem in _splitViewItems) {
+        if ([splitItem behavior] == NSSplitViewItemBehaviorSidebar &&
+            [splitItem canCollapse]) {
+            [splitItem setCollapsed: ![splitItem isCollapsed]];
+            [[self splitView] adjustSubviews];
+            return;
+        }
+    }
+}
+
 @end

@@ -310,7 +310,7 @@ static char bezelColorKey;
 }
 
 - (void) getPeriodicDelay: (float *) delay interval: (float *) interval {
-    NSUnimplementedMethod();
+    [_cell getPeriodicDelay: delay interval: interval];
 }
 
 - (void) setTransparent: (BOOL) value {
@@ -484,11 +484,12 @@ static char bezelColorKey;
 }
 
 - (void) setTitleWithMnemonic: (NSString *) value {
-    NSUnimplementedMethod();
+    [self setTitle: [value stringByReplacingOccurrencesOfString: @"&"
+                                                     withString: @""]];
 }
 
 - (void) setPeriodicDelay: (float) delay interval: (float) interval {
-    NSUnimplementedMethod();
+    [_cell setPeriodicDelay: delay interval: interval];
 }
 
 - (void) highlight: (BOOL) value {
@@ -534,6 +535,13 @@ static char bezelColorKey;
 - (NSColor *) _borderColorForNSShowAllViews {
     return [NSColor cyanColor];
 }
+
+
+
+
+
+
+
 
 @end
 

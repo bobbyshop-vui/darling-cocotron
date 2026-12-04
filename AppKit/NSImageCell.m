@@ -234,7 +234,9 @@ static NSSize scaledImageSizeInFrameSize(NSSize imageSize, NSSize frameSize,
         NSRect drawInRect = [self _scaledAndAlignedImageFrame: controlFrame];
 
         if ([control isFlipped]) {
-            CGAffineTransform flip = {1, 0, 0, -1, 0, controlFrame.size.height};
+            CGAffineTransform flip = {
+                    1, 0, 0, -1, 0,
+                    2 * controlFrame.origin.y + controlFrame.size.height};
 
             CGContextConcatCTM(ctx, flip);
         }

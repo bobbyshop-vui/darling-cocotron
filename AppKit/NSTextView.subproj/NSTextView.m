@@ -4142,7 +4142,6 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
 }
 
 - (void) cleanUpAfterDragOperation {
-    NSUnimplementedMethod();
 }
 
 - (NSUInteger) characterIndexForPoint: (NSPoint) point {
@@ -4971,7 +4970,6 @@ enum {
 }
 
 - (id) replacementObjectForKeyedArchiver {
-    NSUnimplementedMethod();
     return self;
 }
 - (NSTextLayoutOrientation) layoutOrientation {
@@ -5243,6 +5241,43 @@ enum {
 
 - (void) setImportsGraphics: (BOOL) value {
     NS_EXTRA(NSTextView, self)->_importsGraphics = value;
+}
+
+
+// Runs the block for every paragraph style run intersecting the paragraphs
+// covered by range, handing it a mutable copy to modify.
+
+
+- (NSRange) _findString: (NSString *) string
+              fromRange: (NSRange) from
+               backward: (BOOL) backward
+{
+    NSString *text = [self string];
+    NSUInteger length = [text length];
+    NSRange result;
+
+    if ([string length] == 0 || length == 0)
+        return NSMakeRange(NSNotFound, 0);
+
+    NSStringCompareOptions options = NSCaseInsensitiveSearch;
+    if (backward)
+        options |= NSBackwardsSearch;
+
+    NSRange search = backward ? NSMakeRange(0, from.location)
+                              : NSMakeRange(NSMaxRange(from),
+                                            length - MIN(NSMaxRange(from), length));
+    result = [text rangeOfString: string options: options range: search];
+    if (result.location == NSNotFound) {
+        // wrap around
+        result = [text rangeOfString: string
+                             options: options
+                               range: NSMakeRange(0, length)];
+    }
+    return result;
+}
+
+- (void) updateTouchBarItemIdentifiers {
+    // Darling has no Touch Bar, so there are no item identifiers to refresh.
 }
 
 @end

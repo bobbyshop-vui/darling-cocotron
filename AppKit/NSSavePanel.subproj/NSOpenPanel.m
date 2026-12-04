@@ -100,8 +100,14 @@ static NSOpenPanel *_newPanel = nil;
     NSMutableArray *result = [NSMutableArray arrayWithCapacity: [paths count]];
     int i, count = [paths count];
 
-    for (i = 0; i < count; i++)
-        [result addObject: [NSURL fileURLWithPath: [paths objectAtIndex: i]]];
+    for (i = 0; i < count; i++) {
+        NSString *path = [paths objectAtIndex: i];
+        BOOL isDirectory = NO;
+        [[NSFileManager defaultManager] fileExistsAtPath: path
+                                             isDirectory: &isDirectory];
+        [result addObject: [NSURL fileURLWithPath: path
+                                      isDirectory: isDirectory]];
+    }
 
     return result;
 }
@@ -298,6 +304,26 @@ static NSOpenPanel *_newPanel = nil;
                           withObject: nil
                        waitUntilDone: NO];
     [pool release];
+}
+
+- (void) _setSelectedURLs: (NSArray *) urls {
+    NSMutableArray *paths = [NSMutableArray arrayWithCapacity: [urls count]];
+    for (NSURL *url in urls)
+        [paths addObject: [url path]];
+    [super _setFilename: [paths objectAtIndex: 0]];
+    @synchronized(self) {
+        [_filenames release];
+        _filenames = [paths copy];
+    }
+}
+
+- (void) _prepareOutline {
+    // A new run starts without the previous run's selection.
+    @synchronized(self) {
+        [_filenames release];
+        _filenames = [NSArray new];
+    }
+    [super _prepareOutline];
 }
 
 @end

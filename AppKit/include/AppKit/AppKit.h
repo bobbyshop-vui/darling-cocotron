@@ -254,5 +254,16 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSWindowRestoration.h>
 #import <AppKit/NSWindowTabGroup.h>
 #import <AppKit/NSWorkspace.h>
+#import <AppKit/NSDictionaryControllerKeyValuePair.h>
+#import <AppKit/NSMediaLibraryBrowserController.h>
+#import <AppKit/NSMenuItemCell+XcodeAdditions.h>
+#import <AppKit/NSObject+XcodeAdditions.h>
+#import <AppKit/NSPDFInfo.h>
+#import <AppKit/NSPDFPanel.h>
+#import <AppKit/NSResponder+XcodeProtocols.h>
+#import <AppKit/NSScrubberLayoutAttributes.h>
+#import <AppKit/NSSimpleHorizontalTypesetter.h>
+#import <AppKit/NSStoryboardSegue.h>
+#import <AppKit/NSWindowTab.h>
 
 #import <ApplicationServices/ApplicationServices.h>

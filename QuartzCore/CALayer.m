@@ -60,6 +60,14 @@ NSString *const CAToneMapModeAutomatic = @"automatic";
 NSString *const CAToneMapModeNever = @"never";
 NSString *const CAToneMapModeIfSupported = @"ifSupported";
 
+
+// Picks the accessor implementations for a property's type encoding.
+
+
+// Adds the accessor named by selector if a @dynamic property of cls (or of
+// one of its superclasses) declares it.
+
+
 @implementation CALayer
 
 + (instancetype) layer {
@@ -2341,6 +2349,44 @@ static id<CAAction> actionInStyle(NSDictionary *style, NSString *key) {
     if (modifier == nil)
         return;
     [NS_EXTRA(CALayer, self)->_presentationModifiers removeObject: modifier];
+}
+
+
+
+
+// Darling applies changes immediately, so the model is what is presented.
+- (id) presentationLayer {
+    return self;
+}
+
+- (id) modelLayer {
+    return self;
+}
+
+- (BOOL) shouldArchiveValueForKey: (NSString *) key {
+    return YES;
+}
+
+// A view paints the layers added below its own, so it has to know when one of
+// them changes: the change goes up to the layer that belongs to the view.
+
+
+
+// (AppKit's name for the view a layer belongs to)
+
+
+
+
+// point is in the superlayer's coordinates.
+
+
+
+
+// Scrolling is done by an enclosing CAScrollLayer.
+
+
+- (void) scrollRectToVisible: (CGRect) rect {
+    [self scrollPoint: rect.origin];
 }
 
 @end

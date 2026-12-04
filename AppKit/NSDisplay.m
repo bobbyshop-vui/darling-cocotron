@@ -761,6 +761,7 @@ static CGFloat CursorRenderScale(void) {
     return NO;
 }
 
+
 @end
 
 void NSColorSetCatalogColor(NSString *catalogName, NSString *colorName,

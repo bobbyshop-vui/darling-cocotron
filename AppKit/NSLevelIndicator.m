@@ -163,4 +163,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     return [[self _indicatorCell] rectOfTickMarkAtIndex: index];
 }
 
+
+
+
 @end

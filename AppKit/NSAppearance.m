@@ -304,4 +304,13 @@ static const CGFloat NSAppearanceTrackCornerSize = 15;
     return YES;
 }
 
+- (BOOL) allowsVibrancy {
+    return [_name isEqualToString: NSAppearanceNameVibrantDark] ||
+           [_name isEqualToString: NSAppearanceNameVibrantLight] ||
+           [_name isEqualToString:
+                          NSAppearanceNameAccessibilityHighContrastVibrantDark] ||
+           [_name isEqualToString:
+                          NSAppearanceNameAccessibilityHighContrastVibrantLight];
+}
+
 @end

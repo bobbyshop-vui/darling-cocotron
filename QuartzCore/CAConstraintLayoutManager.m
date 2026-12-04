@@ -306,4 +306,11 @@ static void layoutSublayer(CALayer *layer, NSArray *sublayers, NSDictionary *byN
     [sublayers release];
 }
 
+- (CGSize) preferredSizeOfLayer: (CALayer *) layer {
+    return [layer bounds].size;
+}
+
+- (void) invalidateLayoutOfLayer: (CALayer *) layer {
+}
+
 @end

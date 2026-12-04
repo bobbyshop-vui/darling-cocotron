@@ -27,6 +27,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSImageView.h>
 #import <Foundation/NSKeyedArchiver.h>
 
+extern void NSSetFocusRingStyle(NSFocusRingPlacement placement);
+
 NSString *const NSTableViewSelectionIsChangingNotification =
         @"NSTableViewSelectionIsChangingNotification";
 NSString *const NSTableViewSelectionDidChangeNotification =
@@ -1048,6 +1050,7 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
     [column setTableView: self];
     [self reloadData];
     [_headerView setNeedsDisplay: YES];
+    [self _readPersistentTableColumns];
 }
 
 - (void) removeTableColumn: (NSTableColumn *) column {
@@ -1055,6 +1058,7 @@ static CGFloat rowHeightAtIndex(NSTableView *self, NSInteger index) {
     [_tableColumns removeObject: column];
     [self reloadData];
     [_headerView setNeedsDisplay: YES];
+    [self _writePersistentTableColumns];
 }
 
 - (void) moveColumn: (NSInteger) columnIndex toColumn: (NSInteger) newIndex {
@@ -2561,6 +2565,7 @@ static void fillBackgroundRect(NSColor *color, NSRect rect) {
                                                   [NSNumber numberWithFloat:
                                                                     oldWidth],
                                                   @"NSOldWidth", nil]];
+    [self _writePersistentTableColumns];
 }
 
 - (BOOL) dataSourceCanSetObjectValue {
@@ -3777,6 +3782,94 @@ static NSNumber *CellViewKey(NSInteger row, NSInteger column, BOOL group) {
 
 - (void)_readPersistentTableColumns {
     NSUnimplementedMethod();
+}
+
+// The delegate can pick the cell; otherwise it's the one of the column.
+- (NSCell *) _dataCellForTableColumn: (NSTableColumn *) column
+                                 row: (NSInteger) row
+{
+    NSCell *cell = nil;
+
+    if ([_delegate respondsToSelector: @selector
+                   (tableView:dataCellForTableColumn:row:)])
+        cell = [_delegate tableView: self
+                dataCellForTableColumn: column
+                                   row: row];
+
+    return cell != nil ? cell : [column dataCellForRow: row];
+}
+
+
+- (BOOL) canDragRowsWithIndexes: (NSIndexSet *) rowIndexes
+                        atPoint: (NSPoint) mouseDownPoint {
+    return [rowIndexes count] > 0;
+}
+
+- (NSImage *) dragImageForRowsWithIndexes: (NSIndexSet *) dragRows
+                             tableColumns: (NSArray *) tableColumns
+                                    event: (NSEvent *) dragEvent
+                                   offset: (NSPointPointer) dragImageOffset {
+    NSRect unionRect = NSZeroRect;
+    NSUInteger row = [dragRows firstIndex];
+    NSInteger numberOfRows = [self numberOfRows];
+
+    while (row != NSNotFound) {
+        if ((NSInteger) row < numberOfRows) {
+            NSRect rect = [self rectOfRow: row];
+            unionRect = NSIsEmptyRect(unionRect)
+                                ? rect
+                                : NSUnionRect(unionRect, rect);
+        }
+        row = [dragRows indexGreaterThanIndex: row];
+    }
+
+    if (dragImageOffset != NULL)
+        *dragImageOffset = NSZeroPoint;
+    if (NSIsEmptyRect(unionRect))
+        return [[[NSImage alloc] initWithSize: NSMakeSize(1, 1)] autorelease];
+
+    NSImage *image = [[[NSImage alloc] initWithSize: unionRect.size] autorelease];
+    [image setFlipped: YES];
+    [image lockFocus];
+    row = [dragRows firstIndex];
+    while (row != NSNotFound) {
+        if ((NSInteger) row < numberOfRows) {
+            NSRect rect = [self rectOfRow: row];
+            [NSGraphicsContext saveGraphicsState];
+            NSAffineTransform *transform = [NSAffineTransform transform];
+            [transform translateXBy: -unionRect.origin.x
+                                yBy: -unionRect.origin.y];
+            [transform concat];
+            [self drawRow: row clipRect: rect];
+            [NSGraphicsContext restoreGraphicsState];
+        }
+        row = [dragRows indexGreaterThanIndex: row];
+    }
+    [image unlockFocus];
+    return image;
+}
+
+
+- (void) didAddRowView: (NSTableRowView *) rowView forRow: (NSInteger) row {
+    // Hook for subclasses; the base implementation does nothing.
+}
+
+- (void) didRemoveRowView: (NSTableRowView *) rowView forRow: (NSInteger) row {
+    // Hook for subclasses; the base implementation does nothing.
+}
+
+- (BOOL) textShouldBeginEditing: (NSText *) textObject {
+    if ([_delegate respondsToSelector: @selector(control:
+                                               textShouldBeginEditing:)])
+        return [_delegate control: self textShouldBeginEditing: textObject];
+    return YES;
+}
+
+- (BOOL) textShouldEndEditing: (NSText *) textObject {
+    if ([_delegate respondsToSelector: @selector(control:
+                                               textShouldEndEditing:)])
+        return [_delegate control: self textShouldEndEditing: textObject];
+    return YES;
 }
 
 @end

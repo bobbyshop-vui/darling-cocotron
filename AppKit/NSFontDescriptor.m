@@ -263,8 +263,8 @@ static NSString *const NSFontUIFontDesignTrait = @"NSCTFontUIFontDesignTrait";
 }
 
 - (NSFontDescriptor *) matchingFontDescriptorWithMandatoryKeys: (NSSet *) keys {
-    NSUnimplementedMethod();
-    return nil;
+    NSArray *matches = [self matchingFontDescriptorsWithMandatoryKeys: keys];
+    return ([matches count] == 0) ? nil : [matches objectAtIndex: 0];
 }
 
 @end

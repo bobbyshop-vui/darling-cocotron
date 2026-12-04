@@ -36,7 +36,29 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 @implementation NSSliderCell
 
 - (void) encodeWithCoder: (NSCoder *) coder {
-    NSUnimplementedMethod();
+    [super encodeWithCoder: coder];
+
+    if ([coder allowsKeyedCoding]) {
+        [coder encodeInt: _type forKey: @"NSSliderType"];
+        [coder encodeDouble: _minValue forKey: @"NSMinValue"];
+        [coder encodeDouble: _maxValue forKey: @"NSMaxValue"];
+        [coder encodeObject: [NSNumber numberWithDouble: [self doubleValue]]
+                     forKey: @"NSValue"];
+        [coder encodeDouble: _altIncrementValue
+                     forKey: @"NSAltIncrementValue"];
+        [coder encodeInt: _numberOfTickMarks
+                  forKey: @"NSNumberOfTickMarks"];
+        [coder encodeInt: _tickMarkPosition forKey: @"NSTickMarkPosition"];
+        [coder encodeBool: _allowsTickMarkValuesOnly
+                   forKey: @"NSAllowsTickMarkValuesOnly"];
+    } else {
+        int flags1 = 0;
+        int flags2 = 0;
+        double value = [self doubleValue];
+        [coder encodeValuesOfObjCTypes: "ddddiii", &_maxValue, &_minValue,
+                                    &value, &_altIncrementValue,
+                                    &_numberOfTickMarks, &flags1, &flags2];
+    }
 }
 
 - initWithCoder: (NSCoder *) coder {
@@ -801,6 +823,15 @@ typedef struct {
 {
     [self highlight: NO withFrame: _lastRect inView: controlView];
 }
+
+- (id) titleCell {
+    return nil; // returns nil since 10.0
+}
+
+
+
+
+
 
 @end
 

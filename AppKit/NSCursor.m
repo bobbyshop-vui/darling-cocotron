@@ -468,4 +468,9 @@ static NSMutableArray *_cursorStack = nil;
     NSPlatformSetCursorImp(NS_EXTRA(NSCursor, cursor)->_platformCursor);
 }
 
+// Private AppKit API; Darling has no separate help cursor.
++ (NSCursor *) _helpCursor {
+    return [self arrowCursor];
+}
+
 @end

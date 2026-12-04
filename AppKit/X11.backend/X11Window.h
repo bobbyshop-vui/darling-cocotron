@@ -84,6 +84,11 @@ extern NSString *const X11WindowBackingDidFlushNotification;
     BOOL _bypassCompositorHint;
     BOOL _variableRefreshHint;
 
+    // input method composition (XIM on-the-spot preedit)
+    XIMCallback _preeditCallbacks[4];
+    NSMutableString *_preeditString;
+    NSUInteger _preeditCaret;
+
 @public
     // The window's use of the window system's input method (see NSCGSInputMethod.h); nil when there is none.
     NSCGSInputMethod *_inputMethod;

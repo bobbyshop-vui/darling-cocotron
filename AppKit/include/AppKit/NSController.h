@@ -32,7 +32,11 @@ APPKIT_EXPORT BOOL NSIsControllerMarker(id object);
     NS_LEGACY_IVAR_PAD(_NSControllerReserved, 52)
 }
 
+- (void) encodeWithCoder: (NSCoder *) coder;
 - (BOOL) commitEditing;
+- (void) commitEditingWithDelegate: (id) delegate
+                 didCommitSelector: (SEL) didCommitSelector
+                       contextInfo: (void *) contextInfo;
 - (void) discardEditing;
 - (BOOL) isEditing;
 - (void) objectDidBeginEditing: editor;

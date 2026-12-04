@@ -180,23 +180,7 @@ void O2DContextClipAndFillEdges(O2Context_builtin *self, int fillRuleMask);
 }
 
 - (void) beginTransparencyLayerWithInfo: (NSDictionary *) unused {
-    O2LayerRef layer = O2LayerCreateWithContext(self, [self size], unused);
-
-    [self->_layerStack addObject: layer];
-    O2LayerRelease(layer);
     O2ContextSaveGState(self);
-
-    /**
-     * From Cocoa doc :
-     * graphics state parameters remain unchanged except for alpha (which is set
-     * to 1), shadow (which is turned off), blend mode (which is set to normal),
-     * and other parameters that affect the final composite.
-     */
-    O2GStateSetBlendMode(O2ContextCurrentGState(self), kO2BlendModeNormal);
-    [O2ContextCurrentGState(self) setShadowOffset: O2SizeZero
-                                             blur: 0.
-                                            color: nil];
-    O2GStateSetAlpha(O2ContextCurrentGState(self), 1.);
 }
 
 - (void) endTransparencyLayer {
@@ -2252,6 +2236,22 @@ void O2ContextSetPaint(O2Context_builtin *self, O2PaintRef paint) {
     paint = O2PaintRetain(paint);
     O2PaintRelease(self->_paint);
     self->_paint = paint;
+}
+
+// A context with a new surface of the given size, like this one's, for
+// layers (CGLayerCreateWithContext).
+- initWithSize: (O2Size) size context: (O2Context *) context {
+    size_t width = size.width > 1 ? (size_t) ceil(size.width) : 1;
+    size_t height = size.height > 1 ? (size_t) ceil(size.height) : 1;
+    O2Surface *surface = [context createSurfaceWithWidth: width height: height];
+
+    if (surface == nil) {
+        [self release];
+        return nil;
+    }
+    self = [self initWithSurface: surface flipped: NO];
+    [surface release];
+    return self;
 }
 
 @end

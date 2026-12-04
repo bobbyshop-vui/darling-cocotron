@@ -749,4 +749,13 @@ static BOOL DarlingValidateAllProperties(NSManagedObject *object, NSError **erro
                               values];
 }
 
+- (NSUInteger) faultingState {
+    return _isFault ? 1 : 0;
+}
+
+- (BOOL) hasChanges {
+    return _isInserted || _isUpdated || _isDeleted ||
+           [_changedValues count] > 0;
+}
+
 @end

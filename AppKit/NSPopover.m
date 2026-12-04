@@ -196,6 +196,11 @@ NSNotificationName const NSPopoverDidShowNotification = @"NSPopoverDidShowNotifi
     [self _notify: NSPopoverDidCloseNotification delegateSelector: @selector(popoverDidClose:)];
 }
 
+- (void) setPositioningOptions: (NSUInteger) options {
+    // Which edge stays put when the popover is resized; it is placed anew.
+}
+
+
 @end
 
 NSString * const NSPopoverCloseReasonKey = @"NSPopoverCloseReasonKey";

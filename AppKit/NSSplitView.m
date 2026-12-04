@@ -1254,4 +1254,42 @@ static CGFloat constrainTo(CGFloat value, CGFloat min, CGFloat max) {
     [self _autosaveSubviewLayoutIfNecessary];
 }
 
+// The room the views on both sides of a divider share. A collapsed view takes
+// up none, so its neighbours tell where it would be.
+- (void) _getStart: (CGFloat *) start
+                       end: (CGFloat *) end
+    aroundDividerAtIndex: (int) index
+{
+    BOOL vertical = [self isVertical];
+    CGFloat thickness = [self dividerThickness];
+    int i, count = [_subviews count];
+
+    *start = 0;
+    for (i = index; i >= 0; i--) {
+        NSView *view = [_subviews objectAtIndex: i];
+        if ([self isSubviewCollapsed: view])
+            continue;
+        NSRect frame = [view frame];
+        if (i == index)
+            *start = vertical ? NSMinX(frame) : NSMinY(frame);
+        else
+            *start = (vertical ? NSMaxX(frame) : NSMaxY(frame)) + thickness;
+        break;
+    }
+
+    NSSize size = [self bounds].size;
+    *end = vertical ? size.width : size.height;
+    for (i = index + 1; i < count; i++) {
+        NSView *view = [_subviews objectAtIndex: i];
+        if ([self isSubviewCollapsed: view])
+            continue;
+        NSRect frame = [view frame];
+        if (i == index + 1)
+            *end = vertical ? NSMaxX(frame) : NSMaxY(frame);
+        else
+            *end = (vertical ? NSMinX(frame) : NSMinY(frame)) - thickness;
+        break;
+    }
+}
+
 @end

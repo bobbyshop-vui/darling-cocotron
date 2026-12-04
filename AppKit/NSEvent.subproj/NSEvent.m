@@ -704,6 +704,25 @@ static NSTimer *_periodicTimer = nil;
     [globalEventMonitors removeObjectIdenticalTo: eventMonitor];
 }
 
+- (NSGraphicsContext *) context {
+    return nil;
+}
+
+- (void) trackSwipeEventWithOptions: (NSEventSwipeTrackingOptions) options
+           dampenAmountThresholdMin: (CGFloat) minDampenThreshold
+                                max: (CGFloat) maxDampenThreshold
+                       usingHandler: (void (^)(CGFloat gestureAmount,
+                                               NSEventPhase phase,
+                                               BOOL isComplete,
+                                               BOOL *stop)) trackingHandler
+{
+    // Without gesture hardware the swipe ends immediately.
+    if (trackingHandler != NULL) {
+        BOOL stop = NO;
+        trackingHandler(0.0, NSEventPhaseEnded, YES, &stop);
+    }
+}
+
 @end
 
 NSEventMask NSEventMaskFromType(NSEventType type) {

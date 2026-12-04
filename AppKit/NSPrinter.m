@@ -134,4 +134,20 @@ static NSPrinter *genericPrinter = nil;
 - (void) forwardInvocation: (NSInvocation *) anInvocation {
 }
 
+- (NSString *) domain {
+    return @"";
+}
+
+- (NSString *) host {
+    return @"localhost";
+}
+
+- (NSString *) note {
+    return @"";
+}
+
+- (BOOL) isColor {
+    return NO;
+}
+
 @end

@@ -116,6 +116,7 @@ void _NSMenuCancelTracking(NSMenu *menu) {
 @implementation NSMenuView
 
 - (void) dealloc {
+    [_menuViewFont release];
     [_visibleArray release];
     [super dealloc];
 }
@@ -947,6 +948,93 @@ const NSTimeInterval kMouseMovementThreshold = .001f;
         else
             [NSApp sendAction: [item action] to: [item target] from: item];
     }
+}
+
++ (CGFloat) menuBarHeight {
+    return [NSMainMenuView menuHeight];
+}
+
+- (NSFont *) font {
+    if (_menuViewFont == nil)
+        return [[self menu] font];
+
+    return _menuViewFont;
+}
+
+- (void) setFont: (NSFont *) font {
+    font = [font retain];
+    [_menuViewFont release];
+    _menuViewFont = font;
+    [self setNeedsSizing: YES];
+    [self setNeedsDisplay: YES];
+}
+
+- (BOOL) isHorizontal {
+    return [self isKindOfClass: [NSMainMenuView class]];
+}
+
+- (NSRect) rectOfItemAtIndex: (NSInteger) index {
+    NSRect bounds = [self bounds];
+    BOOL horizontal = [self isHorizontal];
+    CGFloat position = horizontal ? NSMinX(bounds) : NSMinY(bounds);
+    CGFloat limit = horizontal ? NSMaxX(bounds) : NSMaxY(bounds);
+
+    if (index < 0)
+        return NSZeroRect;
+
+    // Items are laid out one after the other, so walk along the view asking
+    // which item (and rect) lives at each position.
+    while (position < limit) {
+        NSPoint point = horizontal
+                                ? NSMakePoint(position + 0.5, NSMidY(bounds))
+                                : NSMakePoint(NSMidX(bounds), position + 0.5);
+        NSRect rect = NSZeroRect;
+        NSUInteger found = [self itemIndexAtPoint: point rect: &rect];
+
+        if (found == NSNotFound) {
+            // gap (border); move on a little
+            position += 1;
+            continue;
+        }
+
+        if (found == (NSUInteger) index)
+            return rect;
+
+        CGFloat next = horizontal ? NSMaxX(rect) : NSMaxY(rect);
+        if (next <= position)
+            next = position + 1;
+        position = next;
+    }
+
+    return NSZeroRect;
+}
+
+- (void) setNeedsSizing: (BOOL) flag {
+    _needsSizing = flag;
+}
+
+- (void) sizeToFit {
+    _needsSizing = NO;
+    [self setNeedsDisplay: YES];
+}
+
+- (void) update {
+    [[self menu] update];
+
+    if (_needsSizing)
+        [self sizeToFit];
+
+    [self setNeedsDisplay: YES];
+}
+
+- (BOOL) trackWithEvent: (NSEvent *) event {
+    NSMenuItem *item = [self trackForEvent: event];
+
+    if (item == nil)
+        return NO;
+
+    [NSApp sendAction: [item action] to: [item target] from: item];
+    return YES;
 }
 
 @end

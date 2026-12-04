@@ -67,7 +67,7 @@ static NSUInteger _pickerMask = 0;
 }
 
 + (void) setPickerMode: (NSColorPanelMode) mode {
-    NSUnimplementedMethod();
+    [[self sharedColorPanel] setMode: mode];
 }
 
 + (BOOL) dragColor: (NSColor *) color
@@ -308,11 +308,13 @@ static const char accessoryViewKey;
 }
 
 - (void) attachColorList: (NSColorList *) colorList {
-    NSUnimplementedMethod();
+    for (NSColorPicker *picker in _colorPickers)
+        [picker attachColorList: colorList];
 }
 
 - (void) detachColorList: (NSColorList *) colorList {
-    NSUnimplementedMethod();
+    for (NSColorPicker *picker in _colorPickers)
+        [picker detachColorList: colorList];
 }
 
 - (void) _alphaChanged: sender {
@@ -325,6 +327,12 @@ static const char accessoryViewKey;
         [opacitySlider setFloatValue: [sender floatValue]];
     }
     [self setColor: color];
+}
+
+- (void) dealloc {
+    [_accessoryView removeFromSuperview];
+    [_accessoryView release];
+    [super dealloc];
 }
 
 @end

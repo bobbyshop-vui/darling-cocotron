@@ -157,4 +157,5 @@ NS_EXTRA_SYNTHESIZE_COPY(NSTableRowView, backgroundColor, _backgroundColor, NSCo
         [self drawDraggingDestinationFeedbackInRect: dirtyRect];
 }
 
+
 @end

@@ -335,4 +335,36 @@ static void replaceColor(CGColorRef *slot, CGColorRef value) {
     CGContextRestoreGState(context);
 }
 
++ (id) defaultValueForKey: (NSString *) key {
+    static NSDictionary *defaults = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        CGColorRef black = CGColorCreateGenericRGB(0, 0, 0, 1);
+        defaults = [[NSDictionary alloc] initWithObjectsAndKeys:
+                (id) black, @"fillColor",
+                kCAFillRuleNonZero, @"fillRule",
+                [NSNumber numberWithDouble: 1.0], @"strokeEnd",
+                [NSNumber numberWithDouble: 1.0], @"lineWidth",
+                [NSNumber numberWithDouble: 10.0], @"miterLimit",
+                kCALineCapButt, @"lineCap",
+                kCALineJoinMiter, @"lineJoin",
+                nil];
+        CGColorRelease(black);
+    });
+    id value = [defaults objectForKey: key];
+    return value != nil ? value : [super defaultValueForKey: key];
+}
+
++ (BOOL) needsDisplayForKey: (NSString *) key {
+    static NSSet *keys = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        keys = [[NSSet alloc] initWithObjects: @"path", @"fillColor",
+                @"fillRule", @"strokeColor", @"strokeStart", @"strokeEnd",
+                @"lineWidth", @"miterLimit", @"lineCap", @"lineJoin",
+                @"lineDashPhase", @"lineDashPattern", nil];
+    });
+    return [keys containsObject: key] || [super needsDisplayForKey: key];
+}
+
 @end

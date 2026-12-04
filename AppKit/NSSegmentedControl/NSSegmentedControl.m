@@ -206,6 +206,42 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     [_cell _wasDrawnWithFrame: rect inView: self];
 }
 
++ (instancetype) segmentedControlWithLabels: (NSArray *) labels
+                               trackingMode: (NSUInteger) trackingMode
+                                     target: (id) target
+                                     action: (SEL) action
+{
+    NSSegmentedControl *control =
+            [[[self alloc] initWithFrame: NSMakeRect(0, 0, 0, 24)] autorelease];
+    NSInteger i, count = [labels count];
+
+    [control setSegmentCount: count];
+    for (i = 0; i < count; i++)
+        [control setLabel: [labels objectAtIndex: i] forSegment: i];
+    [control setTrackingMode: trackingMode];
+    [control setTarget: target];
+    [control setAction: action];
+    [control sizeToFit];
+    return control;
+}
+
+
+- (NSInteger) indexOfSelectedItem {
+    return [_cell selectedSegment];
+}
+
+
+
+
+
+
+
+
+
+// Like AppKit, expose one accessibility element per segment (Xcode's DVTKit
+// labels the segments through -accessibilityChildren).
+
+
 @end
 
 @implementation NSSegmentedControl (Bindings)

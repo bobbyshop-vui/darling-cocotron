@@ -1489,7 +1489,22 @@ static DarlingPredicateResult _DarlingPredicateMatches(NSPredicate *predicate, N
                  didCommitSelector: (SEL) didCommitSelector
                        contextInfo: (void *) contextInfo
 {
-    NSUnimplementedMethod();
+    BOOL success = [self commitEditing];
+
+    if (delegate != nil && didCommitSelector != NULL) {
+        NSMethodSignature *signature =
+                [delegate methodSignatureForSelector: didCommitSelector];
+        if ([signature numberOfArguments] == 5) {
+            NSInvocation *invocation =
+                    [NSInvocation invocationWithMethodSignature: signature];
+            id editor = self;
+            [invocation setSelector: didCommitSelector];
+            [invocation setArgument: &editor atIndex: 2];
+            [invocation setArgument: &success atIndex: 3];
+            [invocation setArgument: &contextInfo atIndex: 4];
+            [invocation invokeWithTarget: delegate];
+        }
+    }
 }
 
 - (void) discardEditing {
@@ -1503,5 +1518,37 @@ static DarlingPredicateResult _DarlingPredicateMatches(NSPredicate *predicate, N
 - (void) objectDidEndEditing: (id) editor {
     NSUnimplementedMethod();
 }
+
+- (NSManagedObject *) existingObjectWithID: (NSManagedObjectID *) objectID
+                                     error: (NSError **) error
+{
+    NSManagedObject *result = nil;
+
+    if (objectID != nil) {
+        result = [self objectRegisteredForID: objectID];
+
+        if (result != nil && [_deletedObjects containsObject: result])
+            result = nil;
+
+        if (result == nil && ![objectID isTemporaryID] &&
+            [self _cacheNodeForObjectID: objectID] != nil)
+            result = [self objectWithID: objectID];
+    }
+
+    if (result == nil && error != NULL)
+        *error = [NSError
+                errorWithDomain: NSCocoaErrorDomain
+                           code: 133000
+                       userInfo: [NSDictionary
+                                         dictionaryWithObject: @"The object "
+                                                               @"does not "
+                                                               @"exist in the "
+                                                               @"context or "
+                                                               @"store."
+                                                       forKey:
+                                                               NSLocalizedDescriptionKey]];
+    return result;
+}
+
 
 @end

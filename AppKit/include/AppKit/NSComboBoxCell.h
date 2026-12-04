@@ -39,6 +39,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     NS_LEGACY_IVAR_PAD(_NSComboBoxCellReserved, 8)
 }
 
+- (void) encodeWithCoder: (NSCoder *) coder;
+
 - dataSource;
 - (BOOL) usesDataSource;
 - (BOOL) isButtonBordered;

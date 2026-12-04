@@ -81,6 +81,17 @@ static NSColor *constantWhite(CGFloat white, CGFloat alpha) {
 
 void NSColorInitializeDynamicSystemColors(void);
 
+// Builds a catalog color in the "System" list with an explicit sRGB value.
+static NSColor *NSColorSystemCatalogColor(NSString *name, CGFloat r, CGFloat g,
+                                          CGFloat b, CGFloat a)
+{
+    NSColor *value = [NSColor colorWithSRGBRed: r green: g blue: b alpha: a];
+
+    return [NSColor_catalog colorWithCatalogName: @"System"
+                                       colorName: name
+                                           color: value];
+}
+
 @implementation NSColor
 
 - (NSColorType) type {
@@ -1193,7 +1204,7 @@ static NSColor *systemCatalogColor(NSColorName name, NSColor *fallback) {
                                    green: green
                                     blue: blue
                                    alpha: alpha
-                               spaceName: NSNamedColorSpace];
+                               spaceName: NSCalibratedRGBColorSpace];
 }
 
 + (NSColor *) colorWithDisplayP3Red: (CGFloat) red
@@ -1812,6 +1823,40 @@ static NSColor *colorWithEffect(NSColor *color, NSColorSystemEffect effect) {
     }
 
     return NSColor_ignoresAlpha;
+}
+
++ (NSColor *) _sourceListBackgroundColor {
+    return [NSColor colorWithCatalogName: @"System"
+                               colorName: @"_sourceListBackgroundColor"];
+}
+
+// AppKit's misspelled private alias; Xcode's IDENavBar calls it.
++ (NSColor *) quarternaryLabelColor {
+    return [self quaternaryLabelColor];
+}
+
+// No Touch Bar textures are available, so use the flat Touch Bar black.
+
+
+
+- (NSColor *) blendedWithColor: (NSColor *) other level: (CGFloat) level {
+    level = MIN(1.0, MAX(0.0, level));
+
+    if (level == 0.0)
+        return self;
+
+    NSColor *base = [self colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+
+    if (base == nil)
+        return nil;
+
+    NSColor *blended = [base blendedColorWithFraction: level ofColor: other];
+
+    if (blended == nil)
+        return nil;
+
+    // The blend only changes color, the receiver's opacity is kept.
+    return [blended colorWithAlphaComponent: [base alphaComponent]];
 }
 
 @end

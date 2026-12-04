@@ -388,6 +388,27 @@ static const struct {
 - (void) touchesEndedWithEvent: (NSEvent *) event {}
 - (void) touchesCancelledWithEvent: (NSEvent *) event {}
 
+- (void) setRecognizesOnMouseDown: (BOOL) flag {
+    // The X11 backend recognizes clicks when the button goes up.
+}
+
+- (BOOL)_delaysEventsForButton:(NSInteger)button
+{
+    if (button == 0)
+        return [self delaysPrimaryMouseButtonEvents];
+    if (button == 1)
+        return [self delaysSecondaryMouseButtonEvents];
+    return [self delaysOtherMouseButtonEvents];
+}
+
+- (void)_noteEvent:(NSEvent *)event
+{
+    if (event != _lastEvent) {
+        [_lastEvent release];
+        _lastEvent = [event retain];
+    }
+}
+
 @end
 
 @implementation NSRotationGestureRecognizer
@@ -406,6 +427,12 @@ static const struct {
     NSLog(@"Stub called: %@ in %@", NSStringFromSelector([anInvocation selector]), [self class]);
 }
 
+
+
+
+
+
+
 @end
 
 @implementation NSMagnificationGestureRecognizer
@@ -423,5 +450,14 @@ static const struct {
 {
     NSLog(@"Stub called: %@ in %@", NSStringFromSelector([anInvocation selector]), [self class]);
 }
+
+
+
+
+- (BOOL)_delaysEventsForButton:(NSInteger)button
+{
+    return [self delaysMagnificationEvents];
+}
+
 
 @end

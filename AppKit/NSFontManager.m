@@ -32,6 +32,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <Onyx2D/O2Font_freetype.h>
 #import <AppKit/AKThreadShared.h>
 
+
 @implementation NSFontManager
 
 static Class _fontManagerFactory;
@@ -661,8 +662,15 @@ static const char NSFontManagerEnabledKey;
 }
 
 - (NSDictionary *) convertAttributes: (NSDictionary *) attributes {
-    NSUnimplementedMethod();
-    return nil;
+    NSFont *font = [attributes objectForKey: NSFontAttributeName];
+    if (font == nil)
+        return nil;
+
+    NSFont *convertedFont = [self convertFont: font];
+    if (convertedFont == nil || convertedFont == font)
+        return nil;
+    return [NSDictionary dictionaryWithObject: convertedFont
+                                       forKey: NSFontAttributeName];
 }
 
 - (void) addFontTrait: sender {
@@ -704,7 +712,6 @@ static const char NSFontManagerEnabledKey;
 }
 
 - (void) orderFrontStylesPanel: sender {
-    NSUnimplementedMethod();
 }
 
 #pragma mark -
@@ -718,6 +725,24 @@ static const char NSFontManagerEnabledKey;
         valid = [self _canConvertFont: [self selectedFont] toHaveTrait: tag];
     }
     return valid;
+}
+
+- (NSFontTraitMask) convertFontTraits: (NSFontTraitMask) traits {
+    switch (_currentFontAction) {
+    case NSAddTraitFontAction:
+        traits |= (NSFontTraitMask) _currentTrait;
+        if (_currentTrait & NSBoldFontMask)
+            traits &= ~NSUnboldFontMask;
+        if (_currentTrait & NSItalicFontMask)
+            traits &= ~NSUnitalicFontMask;
+        break;
+    case NSRemoveTraitFontAction:
+        traits &= ~(NSFontTraitMask) _currentTrait;
+        break;
+    default:
+        break;
+    }
+    return traits;
 }
 
 @end

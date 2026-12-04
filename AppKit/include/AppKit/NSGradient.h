@@ -28,7 +28,7 @@ typedef NS_OPTIONS(NSUInteger, NSGradientDrawingOptions) {
     NSGradientDrawsAfterEndingLocation = (1 << 1),
 };
 
-@interface NSGradient : NSObject <NSCopying> {
+@interface NSGradient : NSObject <NSCopying, NSCoding> {
     NSColorSpace *_colorSpace;
     NSInteger _numberOfColors;
     NSInteger _numberOfComponents;
@@ -43,6 +43,7 @@ typedef NS_OPTIONS(NSUInteger, NSGradientDrawingOptions) {
 - initWithStartingColor: (NSColor *) startingColor
             endingColor: (NSColor *) endingColor;
 - initWithColors: (NSArray *) colors;
+- (instancetype) initWithCoder: (NSCoder *) coder;
 - initWithColorsAndLocations: (NSColor *) firstColor, ...;
 
 - (void) drawFromPoint: (NSPoint) startingPoint

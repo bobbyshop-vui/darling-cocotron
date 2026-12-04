@@ -329,6 +329,26 @@ NSString *const NSTextDidChangeNotification = @"NSTextDidChangeNotification";
     NSInvalidAbstractInvocation();
 }
 
+- (BOOL) isRulerVisible {
+    NSScrollView *scrollView = [self enclosingScrollView];
+
+    if (scrollView == nil)
+        return NO;
+
+    return [scrollView rulersVisible] &&
+           ([scrollView hasHorizontalRuler] || [scrollView hasVerticalRuler]);
+}
+
+
+- (void) cut: (id) sender {
+    if (![self isEditable])
+        return;
+
+    [self copy: sender];
+    [self delete: sender];
+}
+
+
 @end
 
 @implementation NSText (NSRTFDWriting)

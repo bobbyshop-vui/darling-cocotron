@@ -221,7 +221,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     value = [value retain];
     [_documentCursor release];
     _documentCursor = value;
-    NSUnimplementedMethod();
+    [self discardCursorRects];
+    if (_documentCursor != nil)
+        [self addCursorRect: [self bounds] cursor: _documentCursor];
 }
 
 - (void) setDocumentView: (NSView *) view {
@@ -492,6 +494,29 @@ static BOOL hasOverlappingSiblingAbove(NSView *view) {
         if ([[self superview] isKindOfClass: [NSScrollView class]])
             [[self superview] reflectScrolledClipView: self];
     }
+}
+
+- (BOOL) _isAnimatingScroll {
+    return NO;
+}
+
+- (NSPoint) _animatingScrollTargetOrigin {
+    return [self bounds].origin;
+}
+
+- (void) _scrollTo: (NSPoint) point
+         animateScroll: (BOOL) animate
+    flashScrollerKnobs: (BOOL) flash
+{
+    [self scrollToPoint: point];
+    [[self enclosingScrollView] reflectScrolledClipView: self];
+}
+
+// Scroll points are always constrained to the document.
+- (void) _setDontConstrainScroll: (BOOL) dontConstrain {
+}
+
+- (void) _setCanAnimateScrolls: (BOOL) canAnimate {
 }
 
 @end

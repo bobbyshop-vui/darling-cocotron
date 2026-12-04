@@ -246,7 +246,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 }
 
 - (void) setTitleWithMnemonic: (NSString *) value {
-    NSUnimplementedMethod();
+    [self setTitle: [value stringByReplacingOccurrencesOfString: @"&"
+                                                    withString: @""]];
 }
 
 - (NSAttributedString *) _attributedTitle {
@@ -561,5 +562,13 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 - (void) updateCell: (NSCell *) cell {
     [self setNeedsDisplay: YES];
 }
+
+// The area inside the border, title and margins, where the content view goes.
+// Custom boxes leave out the title.
+
+
+// Boxes that were not decoded as custom boxes keep their custom attributes
+// too.
+
 
 @end

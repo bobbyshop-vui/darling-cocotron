@@ -394,6 +394,7 @@ NSMutableArray *NSCurrentFocusStack() {
     return NS_EXTRA(NSGraphicsContext, self)->_deviceDescription;
 }
 
+
 @end
 
 static BOOL sQuartzDebuggingEnabled = NO;

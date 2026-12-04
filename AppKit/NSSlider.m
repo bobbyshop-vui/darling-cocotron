@@ -246,6 +246,40 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     [self setNeedsDisplay: YES];
 }
 
+- (id) titleCell {
+    return [[self selectedCell] titleCell];
+}
+
+- (void) setTitle: (NSString *) title {
+    [[self selectedCell] setTitle: title];
+    [self setNeedsDisplay: YES];
+}
+
+- (NSString *) title {
+    return [[self selectedCell] title];
+}
+
+- (void) setTitleColor: (NSColor *) color {
+    [[self selectedCell] setTitleColor: color];
+    [self setNeedsDisplay: YES];
+}
+
+- (NSColor *) titleColor {
+    return [[self selectedCell] titleColor];
+}
+
+- (void) setTitleFont: (NSFont *) font {
+    [[self selectedCell] setTitleFont: font];
+    [self setNeedsDisplay: YES];
+}
+
+- (NSFont *) titleFont {
+    return [[self selectedCell] titleFont];
+}
+
+
+
+
 @end
 
 @implementation NSSliderAccessory
@@ -260,6 +294,12 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     NSLog(@"Stub called: %@ in %@", NSStringFromSelector([anInvocation selector]), [self class]);
 }
 
+
+
+
+
+
+
 @end
 
 @implementation NSSliderAccessoryBehavior
@@ -273,5 +313,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 {
     NSLog(@"Stub called: %@ in %@", NSStringFromSelector([anInvocation selector]), [self class]);
 }
+
+
 
 @end

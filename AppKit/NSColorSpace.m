@@ -27,6 +27,9 @@ NSString *const _NSColorCoreUICatalogMainBundleID =
 NSString *const _NSColorCoreUICatalogNamePrefix =
         @"_NSColorCoreUICatalogNamePrefix";
 
+// kind: 0 = RGB, 1 = gray, 2 = CMYK; used when the named space is unavailable
+
+
 @implementation NSColorSpace
 
 + (NSColorSpace *) displayP3ColorSpace {
@@ -243,9 +246,38 @@ NSString *const _NSColorCoreUICatalogNamePrefix =
     }
 }
 
++ (NSArray *) availableColorSpacesWithModel: (NSColorSpaceModel) model {
+    NSMutableArray *result = [NSMutableArray array];
+    NSArray *candidates = [NSArray
+            arrayWithObjects: [self genericGrayColorSpace],
+                              [self genericGamma22GrayColorSpace],
+                              [self genericRGBColorSpace],
+                              [self sRGBColorSpace],
+                              [self adobeRGB1998ColorSpace],
+                              [self displayP3ColorSpace],
+                              [self genericCMYKColorSpace], nil];
+    for (NSColorSpace *space in candidates) {
+        if (model == NSColorSpaceModelUnknown ||
+            [space colorSpaceModel] == model)
+            [result addObject: space];
+    }
+    return result;
+}
+
+// Nibs archive a colour space as an id ("NSID"), a model ("NSModel") and an optional ICC
+// profile ("NSICC"). Onyx2D cannot build a colour space from ICC data, so the archived
+// space is read as sRGB, which is what Interface Builder colours use in practice.
+
+
+- (void) encodeWithCoder: (NSCoder *) coder {
+    if ([coder allowsKeyedCoding]) {
+        [coder encodeInt: 2 forKey: @"NSID"];
+        [coder encodeInt: (int) [self colorSpaceModel] forKey: @"NSModel"];
+    }
+}
+
 @end
 
 NSString* _NSColorSpaceNameFromNum(void) {
-    NSUnimplementedFunction();
     return nil;
 };

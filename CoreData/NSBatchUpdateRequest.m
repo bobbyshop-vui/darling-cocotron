@@ -91,6 +91,10 @@
     return _entity;
 }
 
+- (instancetype) init {
+    return [self initWithEntityName: nil];
+}
+
 @end
 
 @implementation NSBatchUpdateResult

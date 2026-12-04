@@ -52,4 +52,13 @@ __attribute__((visibility("default")))
     return self;
 }
 
+- (void) viewWillAppear {
+}
+
+- (void) viewDidAppear {
+}
+
+- (void) viewDidDisappear {
+}
+
 @end

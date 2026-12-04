@@ -152,4 +152,11 @@ static void callReader(NSOperationQueue *queue, void (^reader)(NSURL *, NSError 
     }];
 }
 
++ (NSUInteger)readingOptionsForType:(NSPasteboardType)type pasteboard:(NSPasteboard *)pasteboard
+{
+    return 2; /* NSPasteboardReadingAsPropertyList */
+}
+
+
+
 @end

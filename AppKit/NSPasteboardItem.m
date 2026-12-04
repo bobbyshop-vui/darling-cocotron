@@ -333,6 +333,14 @@ static NSData *dataOfPropertyList(id plist) {
     return self;
 }
 
+
+
+
+- (NSPasteboardWritingOptions) writingOptionsForType: (NSPasteboardType) type
+                                          pasteboard: (NSPasteboard *) pasteboard {
+    return 0;
+}
+
 @end
 
 @implementation NSPasteboardItemPromiseOwner

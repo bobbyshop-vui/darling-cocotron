@@ -154,12 +154,37 @@ static NSDocumentController *shared = nil;
 }
 
 - initWithCoder: (NSCoder *) coder {
-    NSUnimplementedMethod();
-    return nil;
+    if (![coder allowsKeyedCoding])
+        [NSException raise: NSInvalidArgumentException
+                    format: @"%@ requires a keyed coder",
+                            [self class]];
+
+    self = [self init];
+    if (self != nil) {
+        NSArray *documents = [coder decodeObjectForKey: @"NSDocuments"];
+        NSArray *fileTypes = [coder decodeObjectForKey: @"NSFileTypes"];
+        if (documents != nil) {
+            [_documents release];
+            _documents = [documents mutableCopy];
+        }
+        if (fileTypes != nil) {
+            [_fileTypes release];
+            _fileTypes = [fileTypes copy];
+        }
+        _autosavingDelay = [coder decodeDoubleForKey: @"NSAutosavingDelay"];
+    }
+    return self;
 }
 
 - (void) encodeWithCoder: (NSCoder *) coder {
-    NSUnimplementedMethod();
+    if (![coder allowsKeyedCoding])
+        [NSException raise: NSInvalidArgumentException
+                    format: @"%@ requires a keyed coder",
+                            [self class]];
+
+    [coder encodeObject: _documents forKey: @"NSDocuments"];
+    [coder encodeObject: _fileTypes forKey: @"NSFileTypes"];
+    [coder encodeDouble: _autosavingDelay forKey: @"NSAutosavingDelay"];
 }
 
 - (NSString *) defaultType {
@@ -624,35 +649,10 @@ static NSError *UntitledDocumentError(void) {
     if ([url isFileURL] && mine != theirs)
         return [self openDocumentWithContentsOfFile: [url path]
                                             display: display];
-    else {
-        NSDocument *result = [self documentForURL: url];
-
-        if (result == nil) {
-            NSError *type_error = nil;
-            NSString *type = [self typeForContentsOfURL: url
-                                                  error: &type_error];
-
-            if (type_error) {
-                if (error) {
-                    *error = type_error;
-                }
-                return result;
-            }
-
-            result = [self makeDocumentWithContentsOfURL: url
-                                                  ofType: type
-                                                   error: error];
-            if (result != nil) {
-                [self addDocument: result];
-                [result makeWindowControllers];
-                [self noteNewRecentDocument: result];
-            }
-        }
-        if (display)
-            [result showWindows];
-
-        return result;
-    }
+    else
+        return [self _openDocumentWithContentsOfURL: url
+                                            display: display
+                                              error: error];
 }
 
 - (void) openDocumentWithContentsOfURL: (NSURL *) url
@@ -677,8 +677,60 @@ static NSError *UntitledDocumentError(void) {
             withContentsOfURL: (NSURL *) contentsUL
                         error: (NSError **) error
 {
-    NSUnimplementedMethod();
-    return 0;
+    if (contentsUL == nil) {
+        if (error != NULL)
+            *error = [NSError errorWithDomain: NSCocoaErrorDomain
+                                          code: NSFeatureUnsupportedError
+                                      userInfo: [NSDictionary dictionaryWithObject:
+                                              @"A contents URL is required to reopen a document."
+                                                                 forKey:
+                                              NSLocalizedDescriptionKey]];
+        return NO;
+    }
+
+    NSError *typeError = nil;
+    NSString *type = nil;
+    if (url != nil)
+        type = [self typeForContentsOfURL: url error: &typeError];
+    if (type == nil)
+        type = [self typeForContentsOfURL: contentsUL error: &typeError];
+    if (type == nil)
+        type = [self typeFromFileExtension: [[(url != nil ? url : contentsUL) path]
+                                                      pathExtension]];
+    if (type == nil && url == nil)
+        type = [self defaultType];
+    if (type == nil) {
+        if (error != NULL)
+            *error = typeError != nil ? typeError :
+                    [NSError errorWithDomain: NSCocoaErrorDomain
+                                         code: NSFeatureUnsupportedError
+                                     userInfo: nil];
+        return NO;
+    }
+
+    NSDocument *document = (url != nil) ? [self documentForURL: url] : nil;
+    if (document != nil) {
+        if (![document revertToContentsOfURL: contentsUL
+                                      ofType: type
+                                       error: error])
+            return NO;
+    } else {
+        document = [self makeDocumentForURL: url
+                          withContentsOfURL: contentsUL
+                                     ofType: type
+                                      error: error];
+        if (document == nil)
+            return NO;
+        [self addDocument: document];
+        [document makeWindowControllers];
+    }
+
+    [document setFileType: type];
+    [document setAutosavedContentsFileURL: contentsUL];
+    if (url == nil || ![url isEqual: contentsUL])
+        [document updateChangeCount: NSChangeReadOtherContents];
+    [document showWindows];
+    return YES;
 }
 
 - (void) _closeDocumentsStartingWith: (NSDocument *) document
@@ -776,9 +828,7 @@ static NSError *UntitledDocumentError(void) {
 }
 
 - (NSOpenPanel *) _runOpenPanel {
-    NSOpenPanel *openPanel = [NSOpenPanel openPanel];
-
-    [openPanel setAllowsMultipleSelection: YES];
+    NSOpenPanel *openPanel = [self _setupOpenPanel];
 
     if ([self runModalOpenPanel: openPanel
                        forTypes: [self _allFileExtensions]]) {
@@ -1186,15 +1236,18 @@ static BOOL actionIsDocumentController(SEL selector) {
 }
 
 - (BOOL) closeAllDocuments {
-    NSUnimplementedMethod();
-    return NO;
+    [self closeAllDocumentsWithDelegate: nil
+                    didCloseAllSelector: NULL
+                            contextInfo: NULL];
+    return [_documents count] == 0;
 }
 
 - (BOOL) reviewUnsavedDocumentsWithAlertTitle: (NSString *) title
                                   cancellable: (BOOL) cancellable
 {
-    NSUnimplementedMethod();
-    return 0;
+    (void) title;
+    (void) cancellable;
+    return [self closeAllDocuments];
 }
 
 // Private AppKit class method that Print Center calls. Apple documents nothing
@@ -1213,6 +1266,144 @@ static BOOL actionIsDocumentController(SEL selector) {
 - (BOOL) shouldCreateUI {
     return YES;
 }
+
+// Opens the document the way -openDocumentWithContentsOfURL:display:
+// completionHandler: does, without the deprecated synchronous methods that
+// subclasses may override (Xcode's IDEDocumentController asserts that
+// -openDocumentWithContentsOfURL:display:error: is never called).
+- (NSDocument *) _openDocumentWithContentsOfURL: (NSURL *) url
+                                        display: (BOOL) display
+                                          error: (NSError **) error
+{
+    NSDocument *result = [self documentForURL: url];
+
+    if (result == nil) {
+        NSError *type_error = nil;
+        NSString *type = [self typeForContentsOfURL: url
+                                              error: &type_error];
+
+        if (type == nil || type_error != nil) {
+            if (error) {
+                *error = type_error;
+            }
+            return nil;
+        }
+
+        result = [self makeDocumentWithContentsOfURL: url
+                                              ofType: type
+                                               error: error];
+        if (result != nil) {
+            [self addDocument: result];
+            [result makeWindowControllers];
+            [self noteNewRecentDocument: result];
+        }
+    }
+    if (display)
+        [result showWindows];
+
+    return result;
+}
+
+- openDocumentWithContentsOfURL: (NSURL *) url display: (BOOL) display {
+    NSError *error = nil;
+
+    return [self openDocumentWithContentsOfURL: url
+                                       display: display
+                                         error: &error];
+}
+
+- (void) _reviewNextUnsavedDocument: (NSDocument *) document
+                       shouldClose: (BOOL) shouldClose
+                           context: (NSMutableDictionary *) context
+{
+    // Recursive callback: start it with a nil document.
+    NSMutableArray *pending = [context objectForKey: @"pending"];
+    BOOL finished = NO;
+    BOOL reviewedAll = YES;
+
+    if (document != nil && !shouldClose) {
+        finished = YES;
+        reviewedAll = NO;
+    }
+
+    while (!finished) {
+        NSDocument *next = nil;
+
+        while ([pending count] > 0) {
+            NSDocument *candidate = [[pending objectAtIndex: 0] retain];
+            [pending removeObjectAtIndex: 0];
+            if ([_documents containsObject: candidate] &&
+                [candidate isDocumentEdited])
+                next = [candidate autorelease];
+            else
+                [candidate release];
+            if (next != nil)
+                break;
+        }
+        if (next == nil) {
+            finished = YES;
+            break;
+        }
+        [next canCloseDocumentWithDelegate: self
+                       shouldCloseSelector: @selector
+                       (_reviewNextUnsavedDocument:shouldClose:context:)
+                               contextInfo: context];
+        return;
+    }
+
+    id delegate = [context objectForKey: @"delegate"];
+    SEL selector = NSSelectorFromString([context objectForKey: @"selector"]);
+    void *info = [[context objectForKey: @"contextInfo"] pointerValue];
+    [context retain];
+    [context release];
+    if (delegate != nil && [delegate respondsToSelector: selector]) {
+        void (*delegateMethod)(id, SEL, id, BOOL, void *);
+        delegateMethod =
+                (void (*)(id, SEL, id, BOOL,
+                          void *)) [delegate methodForSelector: selector];
+        delegateMethod(delegate, selector, self, reviewedAll, info);
+    }
+}
+
+- (void) reviewUnsavedDocumentsWithAlertTitle: (NSString *) title
+                                  cancellable: (BOOL) cancellable
+                                     delegate: delegate
+                         didReviewAllSelector: (SEL) selector
+                                  contextInfo: (void *) info
+{
+    NSMutableArray *pending = [NSMutableArray array];
+    NSDocument *document;
+
+    for (document in _documents) {
+        if ([document isDocumentEdited])
+            [pending addObject: document];
+    }
+
+    NSMutableDictionary *context = [NSMutableDictionary dictionary];
+    [context setObject: pending forKey: @"pending"];
+    if (delegate != nil)
+        [context setObject: delegate forKey: @"delegate"];
+    if (selector != NULL)
+        [context setObject: NSStringFromSelector(selector) forKey: @"selector"];
+    [context setObject: [NSValue valueWithPointer: info] forKey: @"contextInfo"];
+    [context setObject: [NSNumber numberWithBool: cancellable]
+                forKey: @"cancellable"];
+    if (title != nil)
+        [context setObject: title forKey: @"title"];
+
+    [self _reviewNextUnsavedDocument: nil shouldClose: YES context: context];
+}
+
+// Private AppKit hook: subclasses (Xcode's IDEDocumentController) override it,
+// call super and customise the panel (e.g. setCanChooseDirectories:YES).
+- (NSOpenPanel *) _setupOpenPanel {
+    NSOpenPanel *openPanel = [NSOpenPanel openPanel];
+
+    [openPanel setCanChooseFiles: YES];
+    [openPanel setAllowsMultipleSelection: YES];
+    return openPanel;
+}
+
 
 @end
 

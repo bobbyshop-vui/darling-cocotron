@@ -525,4 +525,15 @@ static NSArray *typesForFileTypes(NSArray *fileTypes) {
                     _hasAlpha ? @"YES" : @"NO", _isOpaque ? @"YES" : @"NO"];
 }
 
++ (Class) imageRepClassForType: (NSString *) type {
+    Class result = [self imageRepClassForFileType: type];
+
+    if (result == Nil)
+        result = [self imageRepClassForPasteboardType: type];
+    return result;
+}
+
+
+
+
 @end

@@ -127,4 +127,20 @@
     return [[[NSLayoutYAxisAnchor alloc] initWithItem: self attribute: NSLayoutAttributeCenterY] autorelease];
 }
 
+- (void) _setFrame: (NSRect) frame {
+    _frame = frame;
+}
+
+- (BOOL) hasAmbiguousLayout {
+    // There is no constraint solver, so layout is never ambiguous.
+    return NO;
+}
+
+- (NSArray *) constraintsAffectingLayoutForOrientation:
+        (NSLayoutConstraintOrientation) orientation
+{
+    // No constraint is known to affect the layout without a solver.
+    return [NSArray array];
+}
+
 @end

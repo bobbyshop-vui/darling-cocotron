@@ -756,7 +756,7 @@ static BOOL isStandardItemIdentifier(NSString *identifier) {
 
 - initWithCoder: (NSCoder *) coder {
     if (![coder allowsKeyedCoding])
-        NSUnimplementedMethod();
+        return [self initWithIdentifier: @""];
     else {
         _identifier =
                 [[coder decodeObjectForKey: @"NSToolbarIdentifier"] retain];
@@ -812,6 +812,12 @@ static BOOL isStandardItemIdentifier(NSString *identifier) {
     NSLog(@"STUB: %s", __PRETTY_FUNCTION__);
     return NO;
 }
+
+
+
+// Private AppKit API: the window the toolbar is attached to (Xcode's
+// IDECustomToolbar calls it from -setVisible:).
+
 
 @end
 

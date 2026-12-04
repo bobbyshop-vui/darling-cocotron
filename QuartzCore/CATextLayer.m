@@ -464,4 +464,21 @@ static BOOL drawTruncatedLine(CGContextRef context, CTFontRef font,
     CGFontRelease(graphicsFont);
 }
 
++ (id) defaultValueForKey: (NSString *) key {
+    static NSDictionary *defaults = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        CGColorRef white = CGColorCreateGenericRGB(1, 1, 1, 1);
+        defaults = [[NSDictionary alloc] initWithObjectsAndKeys:
+                [NSNumber numberWithDouble: 36.0], @"fontSize",
+                (id) white, @"foregroundColor",
+                kCATruncationNone, @"truncationMode",
+                kCAAlignmentNatural, @"alignmentMode",
+                nil];
+        CGColorRelease(white);
+    });
+    id value = [defaults objectForKey: key];
+    return value != nil ? value : [super defaultValueForKey: key];
+}
+
 @end

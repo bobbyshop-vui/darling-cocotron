@@ -420,6 +420,15 @@ static NSString *monitorNameFromEDID(NSData *edid) {
     };
 }
 
++ (NSScreen *) deepestScreen {
+    NSScreen *best = nil;
+    for (NSScreen *screen in [self screens]) {
+        if (best == nil || [screen depth] > [best depth])
+            best = screen;
+    }
+    return best;
+}
+
 @end
 
 @implementation NSScreen (Darling)

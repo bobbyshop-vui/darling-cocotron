@@ -146,4 +146,8 @@ static NSMutableArray *NSAnimationContextStack(void) {
     return _duration;
 }
 
+// The per-thread stack of active groupings; the bottom entry is the implicit
+// context that is current outside any grouping.
+
+
 @end

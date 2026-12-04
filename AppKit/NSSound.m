@@ -903,12 +903,19 @@ static NSArray *NSSoundSearchDirectories(void) {
     [NSSoundGetEngine(self) setDeviceID: identifier];
 }
 
+
+
+
+
+
+
+
 @end
 
 @implementation NSBundle (NSSound)
 
 - (NSString *) pathForSoundResource: (NSString *) name {
-    NSArray *types = [NSSound soundUnfilteredFileTypes];
+    NSArray *types = [NSSound soundUnfilteredTypes];
     int i, count = [types count];
 
     for (i = 0; i < count; i++) {

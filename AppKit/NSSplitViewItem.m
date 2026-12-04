@@ -213,4 +213,5 @@ static CGFloat defaultMaximumThickness(NSSplitViewItemBehavior behavior) {
     NSLog(@"Stub called: %@ in %@", NSStringFromSelector([anInvocation selector]), [self class]);
 }
 
+
 @end

@@ -21,7 +21,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/AppKitIvarLayout.h>
 #import <Foundation/NSObject.h>
 
-@class NSImage, NSColor, NSEvent;
+@class NSImage, NSColor, NSEvent, NSString;
 
 // macOS 15: the edge or corner of a rectangular frame a resize cursor is for, and the directions the frame can
 // resize in. The documentation names the cases and gives no raw values. GUESS (not in the public documentation, not
@@ -52,6 +52,7 @@ typedef NS_OPTIONS(NSUInteger, NSCursorFrameResizeDirections) {
     NS_EXTRA_IVARS_BEGIN(NSCursor)
     NSImage *_image;
     NSPoint _hotSpot;
+    NSString *_name;
     BOOL _isSetOnMouseEntered;
     BOOL _isSetOnMouseExited;
     id _platformCursor;

@@ -994,7 +994,8 @@ NSString *const NSBrowserColumnConfigurationDidChangeNotification = @"NSBrowserC
 }
 
 - (void) addColumn {
-    NSUnimplementedMethod();
+    [self setLastColumn: [self lastColumn] + 1];
+    [self tile];
 }
 
 - (void) setLastColumn: (NSInteger) column {
@@ -1278,5 +1279,130 @@ NSString *const NSBrowserColumnConfigurationDidChangeNotification = @"NSBrowserC
         [self doClick: [self matrixInColumn: NS_EXTRA(NSBrowser, self)->_selectedColumn]];
     }
 }
+
+
+
+
+- (NSString *) pathToColumn: (NSInteger) column {
+    NSMutableString *result = [NSMutableString string];
+    NSInteger i, last = [self selectedColumn];
+
+    if (column < last + 1)
+        last = column - 1;
+
+    for (i = 0; i <= last; i++) {
+        [result appendString: [self pathSeparator]];
+        [result appendString: [[[self matrixInColumn: i] selectedCell]
+                                      stringValue]];
+    }
+
+    if (last < 0)
+        [result appendString: [self pathSeparator]];
+
+    return result;
+}
+
+- (NSString *) path {
+    return [self pathToColumn: [self selectedColumn] + 1];
+}
+
+
+
+// Matrix based browsers have no items; the cell at the index path stands in
+// for the item.
+- (id) itemAtIndexPath: (NSIndexPath *) indexPath {
+    NSUInteger i, length = [indexPath length];
+    id cell = nil;
+
+    for (i = 0; i < length; i++) {
+        NSMatrix *matrix = [self matrixInColumn: i];
+        NSUInteger row = [indexPath indexAtPosition: i];
+
+        if (matrix == nil || row >= [matrix numberOfRows])
+            return nil;
+        cell = [matrix cellAtRow: row column: 0];
+    }
+    return cell;
+}
+
+- (NSIndexPath *) selectionIndexPath {
+    NSInteger i, last = [self selectedColumn];
+
+    if (last < 0)
+        return nil;
+
+    NSUInteger *indexes = malloc(sizeof(NSUInteger) * (last + 1));
+
+    for (i = 0; i <= last; i++)
+        indexes[i] = [[self matrixInColumn: i] selectedRow];
+
+    NSIndexPath *result = [NSIndexPath indexPathWithIndexes: indexes
+                                                     length: last + 1];
+
+    free(indexes);
+    return result;
+}
+
+
+- (NSArray *) selectionIndexPaths {
+    NSIndexPath *single = [self selectionIndexPath];
+    NSInteger last = [self selectedColumn];
+    NSMutableArray *result = [NSMutableArray array];
+
+    if (single == nil)
+        return result;
+
+    NSMatrix *matrix = [self matrixInColumn: last];
+    NSIndexPath *parent = [single indexPathByRemovingLastIndex];
+
+    for (NSInteger row = 0; row < [matrix numberOfRows]; row++) {
+        if ([[matrix cellAtRow: row column: 0] state] != 0)
+            [result addObject: [parent indexPathByAddingIndex: row]];
+    }
+
+    if ([result count] == 0)
+        [result addObject: single];
+    return result;
+}
+
+- (void) setSelectionIndexPaths: (NSArray *) indexPaths {
+    NSIndexPath *first = [indexPaths firstObject];
+
+    [self setSelectionIndexPath: first];
+
+    if ([indexPaths count] < 2 || ![self allowsMultipleSelection])
+        return;
+
+    NSInteger column = [first length] - 1;
+    NSMatrix *matrix = [self matrixInColumn: column];
+
+    for (NSIndexPath *path in indexPaths) {
+        if ([path length] != [first length])
+            continue;
+        NSInteger row = [path indexAtPosition: column];
+
+        if (row < [matrix numberOfRows])
+            [matrix setSelectionFrom: row to: row anchor: row highlight: YES];
+    }
+    [self _reloadSelectionInColumn: column];
+}
+
+- (void) selectAll: (id) sender {
+    if (![self allowsMultipleSelection])
+        return;
+
+    NSInteger column = [self selectedColumn];
+
+    if (column < 0)
+        column = [self lastColumn];
+    if (column < 0)
+        return;
+
+    [[self matrixInColumn: column] selectAll: sender];
+    [self _reloadSelectionInColumn: column];
+}
+
+
+
 
 @end

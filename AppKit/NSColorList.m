@@ -383,8 +383,7 @@ static NSMutableDictionary *_namedColorLists = nil;
 }
 
 - (BOOL) isEditable {
-    NSUnimplementedMethod();
-    return NO;
+    return _path == nil;
 }
 
 - (NSString *) name {
@@ -499,7 +498,53 @@ static NSMutableDictionary *_namedColorLists = nil;
 }
 
 - (void) removeFile {
-    [[NSFileManager defaultManager] removeFileAtPath: _path handler: nil];
+    [[NSFileManager defaultManager] removeItemAtPath: _path error: NULL];
+}
+
+- (BOOL) writeToURL: (NSURL *) url error: (NSError **) errPtr {
+    NSURL *destination = url;
+    if (destination == nil) {
+        // Default to the user's color list directory, like writeToFile:nil
+        NSArray *libraries = NSSearchPathForDirectoriesInDomains(
+                NSLibraryDirectory, NSUserDomainMask, YES);
+        NSString *library = [libraries count] > 0
+                                    ? [libraries objectAtIndex: 0]
+                                    : NSHomeDirectory();
+        NSString *directory = [library stringByAppendingPathComponent: @"Colors"];
+        [[NSFileManager defaultManager] createDirectoryAtPath: directory
+                                   withIntermediateDirectories: YES
+                                                    attributes: nil
+                                                         error: NULL];
+        NSString *fileName =
+                [[_name ? _name : @"" stringByDeletingPathExtension]
+                        stringByAppendingPathExtension: @"clr"];
+        destination = [NSURL
+                fileURLWithPath: [directory stringByAppendingPathComponent: fileName]];
+    }
+
+    NSDictionary *plist = [NSDictionary
+            dictionaryWithObjectsAndKeys: _name ? _name : @"", @"name",
+                                          _keys, @"keys", _colors, @"colors",
+                                          nil];
+    NSData *data = [NSKeyedArchiver archivedDataWithRootObject: plist];
+    if (data == nil) {
+        if (errPtr != NULL)
+            *errPtr = [NSError errorWithDomain: NSCocoaErrorDomain
+                                          code: NSFileWriteUnknownError
+                                      userInfo: nil];
+        return NO;
+    }
+
+    if (![data writeToURL: destination
+                  options: NSDataWritingAtomic
+                    error: errPtr])
+        return NO;
+
+    if ([destination isFileURL]) {
+        [_path release];
+        _path = [[destination path] copy];
+    }
+    return YES;
 }
 
 @end

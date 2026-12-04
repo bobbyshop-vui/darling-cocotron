@@ -627,6 +627,8 @@ static const CGFloat kImageMargin = 2.;
 }
 
 - (NSString *) alternateTitle {
+    if ([_alternateTitle isKindOfClass: [NSAttributedString class]])
+        return [(NSAttributedString *) _alternateTitle string];
     return _alternateTitle;
 }
 
@@ -828,7 +830,9 @@ static const CGFloat kImageMargin = 2.;
 }
 
 - (void) setAttributedAlternateTitle: (NSAttributedString *) title {
-    NSUnimplementedMethod();
+    title = [title copy];
+    [_alternateTitle release];
+    _alternateTitle = (NSString *) title;
 }
 
 - (void) setHighlightsBy: (int) type {

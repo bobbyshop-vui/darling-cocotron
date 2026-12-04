@@ -593,7 +593,7 @@ static NSImage *DeclaredIconForType(UTType *uti) {
                at: (NSPoint) point
            inView: (NSView *) view
 {
-    NSUnimplementedMethod();
+    return [self openFile: path];
     return NO;
 }
 
@@ -868,7 +868,54 @@ static OSStatus sendRevealEvent(NSURL *viewerURL, NSAppleEventDescriptor *event)
                         files: (NSArray *) files
                           tag: (NSInteger *) tag
 {
-    NSUnimplementedMethod();
+    if (tag != NULL)
+        *tag = 0;
+    if (operation == nil || source == nil || files == nil)
+        return NO;
+
+    BOOL copy = [operation isEqualToString: @"NSWorkspaceCopyOperation"];
+    BOOL move = [operation isEqualToString: @"NSWorkspaceMoveOperation"];
+    BOOL link = [operation isEqualToString: @"NSWorkspaceLinkOperation"];
+    BOOL destroy = [operation isEqualToString: @"NSWorkspaceDestroyOperation"];
+    BOOL recycle = [operation isEqualToString: NSWorkspaceRecycleOperation];
+    if ((!copy && !move && !link && !destroy && !recycle) ||
+        ((!destroy && !recycle) && destination == nil))
+        return NO;
+
+    NSFileManager *fileManager = [NSFileManager defaultManager];
+    for (NSString *file in files) {
+        if (![file isKindOfClass: [NSString class]])
+            return NO;
+
+        NSString *sourcePath = [source stringByAppendingPathComponent: file];
+        NSString *destinationPath =
+                [destination stringByAppendingPathComponent: file];
+        NSError *error = nil;
+        BOOL succeeded;
+        if (copy)
+            succeeded = [fileManager copyItemAtPath: sourcePath
+                                             toPath: destinationPath
+                                              error: &error];
+        else if (move)
+            succeeded = [fileManager moveItemAtPath: sourcePath
+                                             toPath: destinationPath
+                                              error: &error];
+        else if (link)
+            succeeded = [fileManager linkItemAtPath: sourcePath
+                                             toPath: destinationPath
+                                              error: &error];
+        else if (destroy)
+            succeeded = [fileManager removeItemAtPath: sourcePath error: &error];
+        else
+            succeeded = [fileManager trashItemAtURL:
+                                         [NSURL fileURLWithPath: sourcePath]
+                                    resultingItemURL: NULL
+                                                error: &error];
+
+        if (!succeeded)
+            return NO;
+    }
+    return YES;
 }
 
 - (BOOL) getFileSystemInfoForPath: (NSString *) path
@@ -907,9 +954,24 @@ static OSStatus sendRevealEvent(NSURL *viewerURL, NSAppleEventDescriptor *event)
             application: (NSString **) application
                    type: (NSString **) type
 {
-    // TODO: call LSGetApplicationForURL()
-    NSUnimplementedMethod();
-    return NO;
+    if (application != NULL)
+        *application = nil;
+    if (type != NULL)
+        *type = nil;
+
+    NSError *error = nil;
+    NSString *fileType = [self typeOfFile: path error: &error];
+    if (fileType == nil)
+        return NO;
+
+    NSURL *url = [NSURL fileURLWithPath: path];
+    NSURL *applicationURL = [self URLForApplicationToOpenURL: url];
+    if (application != NULL && applicationURL != nil)
+        *application = [applicationURL path];
+    if (type != NULL)
+        *type = fileType;
+
+    return applicationURL != nil;
 }
 
 - (void) checkForRemovableMedia {
@@ -1090,7 +1152,6 @@ static BOOL eject_request_wait(struct eject_request *request) {
 
 - (void) noteFileSystemChanged: (NSString *) path {
     // TODO: call FNNotifyByPath()
-    NSUnimplementedMethod();
 }
 
 - (void) noteUserDefaultsChanged {
@@ -1115,7 +1176,10 @@ static BOOL eject_request_wait(struct eject_request *request) {
 - (NSString *) absolutePathForAppBundleWithIdentifier: (NSString *) identifier {
     // TODO: call LSFindApplicationForInfo() /
     // LSCopyApplicationURLsForBundleIdentifier()
-    NSUnimplementedMethod();
+    NSURL *applicationURL = [self URLForApplicationWithBundleIdentifier:
+                                      identifier];
+    if (applicationURL != nil)
+        return [applicationURL path];
     return NULL;
 }
 
@@ -1126,13 +1190,12 @@ static BOOL eject_request_wait(struct eject_request *request) {
 
 - (NSArray *) launchedApplications {
     // TODO: call _LSCopyRunningApplicationArray()
-    NSUnimplementedMethod();
     return @[];
 }
 
 - (NSArray *) runningApplications {
-    NSUnimplementedMethod();
-    return @[];
+    NSRunningApplication *current = [NSRunningApplication currentApplication];
+    return current != nil ? [NSArray arrayWithObject: current] : [NSArray array];
 }
 
 - (BOOL) launchApplication: (NSString *) application {
@@ -1155,7 +1218,6 @@ static BOOL eject_request_wait(struct eject_request *request) {
 
 - (NSDictionary *) activeApplication {
     // TODO: call _LSCopyFrontApplication() and _LSCopyApplicationInformation()
-    NSUnimplementedMethod();
     return NULL;
 }
 

@@ -220,6 +220,9 @@ typedef NS_ENUM(NSInteger, NSCorrectionResponse) {
 #pragma mark Automatic Text Replacement
 
 + (BOOL) isAutomaticTextReplacementEnabled;
++ (BOOL) isAutomaticDashSubstitutionEnabled;
++ (BOOL) isAutomaticQuoteSubstitutionEnabled;
++ (BOOL) isAutomaticTextCompletionEnabled;
 
 #pragma mark -
 #pragma mark Automatic Substitution Settings
