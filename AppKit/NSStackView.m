@@ -359,6 +359,29 @@ static const char NSStackViewDelegateKey;
     return [self arrangedSubviews];
 }
 
+- (NSSize)intrinsicContentSize
+{
+    BOOL vertical = (_orientation == NSUserInterfaceLayoutOrientationVertical);
+    CGFloat length = 0, thickness = 0, gap = 0;
+    BOOL any = NO;
+
+    for (NSView *v in [self arrangedSubviews]) {
+        if (_detachesHiddenViews && [v isHidden])
+            continue;
+        NSSize size = [v frame].size;
+        NSNumber *custom = [_customSpacing objectForKey:[self _keyForView:v]];
+        length += gap + (vertical ? size.height : size.width);
+        thickness = MAX(thickness, vertical ? size.width : size.height);
+        gap = custom ? [custom doubleValue] : _spacing;
+        any = YES;
+    }
+    if (!any)
+        return [super intrinsicContentSize];
+    CGFloat width = (vertical ? thickness : length) + _edgeInsets.left + _edgeInsets.right;
+    CGFloat height = (vertical ? length : thickness) + _edgeInsets.top + _edgeInsets.bottom;
+    return NSMakeSize(width, height);
+}
+
 - (void)setFrameSize:(NSSize)size
 {
     [super setFrameSize:size];

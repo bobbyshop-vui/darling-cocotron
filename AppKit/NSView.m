@@ -246,7 +246,6 @@ typedef struct __VFlags {
 - initWithCoder: (NSCoder *) coder {
     [super initWithCoder: coder];
 
-    // TODO: decode this
     _translatesAutoresizingMaskIntoConstraints = YES;
 
     if ([coder allowsKeyedCoding]) {
@@ -319,7 +318,11 @@ typedef struct __VFlags {
         [self setCanDrawConcurrently:
                         [keyed decodeBoolForKey: @"NSViewCanDrawConcurrently"]];
 
-        // TODO: NSViewConstraints, NSViewLayoutGuides, ...
+        _translatesAutoresizingMaskIntoConstraints =
+                ![keyed decodeBoolForKey: @"NSDoNotTranslateAutoresizingMask"];
+        // They are between this view and those in it, which are decoded by now.
+        [self addConstraints: [keyed decodeObjectForKey: @"NSViewConstraints"]];
+        // TODO: NSViewLayoutGuides, ...
 
         _needsDisplay = YES;
         _invalidRectCount = 0;

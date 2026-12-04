@@ -99,8 +99,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
         [self setDestination: replacement];
 }
 
+// Nibs have plain connectors that only say in which order to decode.
 - (void) establishConnection {
-    NSInvalidAbstractInvocation();
 }
 
 @end

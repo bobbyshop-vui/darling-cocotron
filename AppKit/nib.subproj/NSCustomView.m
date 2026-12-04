@@ -38,6 +38,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
                 frame.size = [coder decodeSizeForKey: @"NSFrameSize"];
 
             NSView *newView = [[class alloc] initWithFrame: frame];
+            // The constraints in the nib refer to it.
+            if ([coder respondsToSelector: @selector(replaceObject:withObject:)])
+                [(NSKeyedUnarchiver *) coder replaceObject: self withObject: newView];
             if ([coder containsValueForKey: @"NSvFlags"]) {
                 unsigned vFlags = [coder decodeIntForKey: @"NSvFlags"];
 
@@ -67,6 +70,11 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
                                     withObject: newView];
             [_subviews removeAllObjects];
 
+            [newView setTranslatesAutoresizingMaskIntoConstraints:
+                             ![coder decodeBoolForKey:
+                                             @"NSDoNotTranslateAutoresizingMask"]];
+            [newView addConstraints: [coder decodeObjectForKey:
+                                                    @"NSViewConstraints"]];
             [newView setWantsLayer: [coder decodeBoolForKey:
                                                     @"NSViewIsLayerTreeHost"]];
             [newView setLayerContentsRedrawPolicy:

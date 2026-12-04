@@ -377,6 +377,10 @@ static void drawSunkenBorder(NSRect rect) {
     if (topLeft.x < NSMinX(screenVisible))
         topLeft.x = NSMinX(screenVisible);
 
+    // A menu taller than the screen starts at its top; see -scrollBranch:by:.
+    if (topLeft.y > NSMaxY(screenVisible))
+        topLeft.y = NSMaxY(screenVisible);
+
     [branch setFrameTopLeftPoint: topLeft];
 }
 

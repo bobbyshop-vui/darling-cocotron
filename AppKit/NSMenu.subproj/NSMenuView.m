@@ -225,6 +225,29 @@ enum {
 const NSTimeInterval kMenuInitialClickThreshold = .3f;
 const NSTimeInterval kMouseMovementThreshold = .001f;
 
+// Moves a menu that does not fit on the screen by some items, to show more of its
+// end (positive) or beginning.
+- (BOOL) scrollBranch: (NSMenuView *) view
+                   by: (CGFloat) items
+             onScreen: (NSScreen *) screen
+{
+    NSRect visible = [screen visibleFrame];
+    NSRect frame = [[view window] frame];
+    CGFloat distance = items * 22;
+
+    if (view == self || screen == nil || NSHeight(frame) <= NSHeight(visible))
+        return NO;
+    if (distance > 0)
+        distance = MIN(distance, MAX(NSMinY(visible) - NSMinY(frame), 0));
+    else
+        distance = MAX(distance, MIN(NSMaxY(visible) - NSMaxY(frame), 0));
+    if (distance == 0)
+        return NO;
+    frame.origin.y += distance;
+    [[view window] setFrameOrigin: frame.origin];
+    return YES;
+}
+
 - (NSMenuItem *) trackForEvent: (NSEvent *) event {
     NSMenuItem *item = nil;
 
@@ -303,6 +326,22 @@ const NSTimeInterval kMouseMovementThreshold = .001f;
                                   [checkView isFlipped])) {
 
                     MENUDEBUG(@"found a menu: %@", checkView);
+
+                    // At the edge of the screen the rest of the menu comes in.
+                    if ([event type] != NSScrollWheel) {
+                        NSRect visible = [screen visibleFrame];
+                        CGFloat items = point.y < NSMinY(visible) + 16
+                                ? 1
+                                : point.y > NSMaxY(visible) - 16 ? -1 : 0;
+                        if (items != 0 &&
+                            [self scrollBranch: checkView by: items onScreen: screen]) {
+                            lastRect = NSMakeRect(0, 0, 0, 0);
+                            checkPoint = [checkView
+                                    convertPoint: [[checkView window]
+                                                          convertScreenToBase: point]
+                                        fromView: nil];
+                        }
+                    }
 
                     // Performance optimization - break if we're still in the same menu item rect as last time
                     if (NSMouseInRect(checkPoint, lastRect, [self isFlipped]))
@@ -390,8 +429,14 @@ const NSTimeInterval kMouseMovementThreshold = .001f;
         event = [[self window]
                 nextEventMatchingMask: NSLeftMouseUpMask | NSMouseMovedMask |
                                        NSLeftMouseDraggedMask | NSKeyDownMask |
-                                       NSAppKitDefinedMask];
+                                       NSScrollWheelMask | NSAppKitDefinedMask];
         [event retain];
+
+        if ([event type] == NSScrollWheel &&
+            [self scrollBranch: [viewStack lastObject]
+                            by: -3 * [event deltaY]
+                      onScreen: screen])
+            lastRect = NSMakeRect(0, 0, 0, 0);
 
         if (keyboardNavigationAction != kNSMenuKeyboardNavigationNone) {
             // We didn't enter the mouse handling loop that predecrements count

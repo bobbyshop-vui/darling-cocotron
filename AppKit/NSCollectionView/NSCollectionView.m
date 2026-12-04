@@ -644,6 +644,7 @@ static NSString *NSCollectionViewSupplementaryDictKey(NSString *kind, NSIndexPat
                     [_supplementaryViews setObject: view
                                             forKey: NSCollectionViewSupplementaryDictKey(kinds[k], sectionPath)];
                     [view setFrame: [attributes frame]];
+                    [view setAutoresizingMask: NSViewNotSizable];
                     [self addSubview: view];
                     if ([_delegate respondsToSelector: @selector(collectionView:willDisplaySupplementaryView:forElementKind:atIndexPath:)])
                         [_delegate collectionView: self

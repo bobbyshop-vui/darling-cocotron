@@ -34,6 +34,9 @@
 
     id lastFocusedWindow;
     NSTimeInterval lastClickTimeStamp;
+    unsigned int _lastClickButton;
+    Window _lastClickWindow;
+    XPoint _lastClickPoint;
     int clickCount;
     X11Cursor *_blankCursor, *_defaultCursor;
     BOOL _cursorGrabbed;

@@ -1121,12 +1121,20 @@ static NSDictionary *modeInfoToDictionary(const XRRModeInfo *mi, int depth) {
     case ButtonPress:;
         NSTimeInterval now = [[NSDate date] timeIntervalSinceReferenceDate];
 
-        if (now - lastClickTimeStamp < [self doubleClickInterval]) {
+        // Clicks in different places are separate clicks, however fast they are.
+        if (now - lastClickTimeStamp < [self doubleClickInterval] &&
+            ev->xbutton.button == _lastClickButton &&
+            ev->xbutton.window == _lastClickWindow &&
+            abs(ev->xbutton.x - _lastClickPoint.x) <= 5 &&
+            abs(ev->xbutton.y - _lastClickPoint.y) <= 5) {
             clickCount++;
         } else {
             clickCount = 1;
         }
         lastClickTimeStamp = now;
+        _lastClickButton = ev->xbutton.button;
+        _lastClickWindow = ev->xbutton.window;
+        _lastClickPoint = (XPoint){ev->xbutton.x, ev->xbutton.y};
 
         pos = [window
                 transformPoint: NSMakePoint(ev->xbutton.x, ev->xbutton.y)];

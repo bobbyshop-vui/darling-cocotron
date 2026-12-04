@@ -242,12 +242,15 @@ static double valueOf(Solver *solver, int variable) {
 
 #pragma mark Views
 
-enum { AttributeX, AttributeTop, AttributeWidth, AttributeHeight };
+enum { AttributePlace, AttributeSize, AttributeCount };
 
 typedef struct {
     id item; // a view or a layout guide
     int component; // union-find parent, then the component's number
     int firstVariable;
+    // By axis (horizontal, vertical), as they are before solving. The variables
+    // are what is added to these, so what no constraint decides stays.
+    double place[2], size[2];
 } Item;
 
 typedef struct {
@@ -255,7 +258,14 @@ typedef struct {
     int count;
     CFMutableDictionaryRef indexes; // item -> index + 1
     NSMutableArray *constraints;
+    BOOL vertical; // the axis being solved: the two are independent
 } Problem;
+
+static NSView *containerOf(id item) {
+    if ([item isKindOfClass: [NSView class]])
+        return [(NSView *) item superview];
+    return [item owningView];
+}
 
 static double weightOfPriority(double priority) {
     if (priority >= 1000)
@@ -272,6 +282,16 @@ static void addItem(Problem *problem, id item) {
                              (problem->count + 1) * sizeof(Item));
     problem->items[problem->count].item = item;
     problem->items[problem->count].component = problem->count;
+
+    NSView *container = containerOf(item);
+    NSRect frame = [(NSView *) item frame];
+    Item *added = &problem->items[problem->count];
+    added->place[0] = frame.origin.x;
+    added->place[1] = container == nil || [container isFlipped]
+            ? frame.origin.y
+            : [container frame].size.height - NSMaxY(frame);
+    added->size[0] = frame.size.width;
+    added->size[1] = frame.size.height;
     problem->count++;
     CFDictionarySetValue(problem->indexes, item,
                          (const void *) (intptr_t) problem->count);
@@ -294,12 +314,6 @@ static int findComponent(Problem *problem, int index) {
     while (problem->items[index].component != index)
         index = problem->items[index].component;
     return index;
-}
-
-static NSView *containerOf(id item) {
-    if ([item isKindOfClass: [NSView class]])
-        return [(NSView *) item superview];
-    return [item owningView];
 }
 
 // The solved items that the place of an item depends on: itself and those
@@ -327,12 +341,12 @@ static void addSize(Problem *problem, id item, BOOL vertical, double factor,
 {
     int index = indexOfItem(problem, item);
 
-    if (index >= 0)
-        addTerm(e,
-                problem->items[index].firstVariable +
-                        (vertical ? AttributeHeight : AttributeWidth),
-                factor);
-    else {
+    if (index >= 0) {
+        e->constant += problem->items[index].size[vertical] * factor;
+        if (vertical == problem->vertical)
+            addTerm(e, problem->items[index].firstVariable + AttributeSize,
+                    factor);
+    } else {
         NSSize size = [(NSView *) item frame].size;
         e->constant += (vertical ? size.height : size.width) * factor;
     }
@@ -346,12 +360,12 @@ static void addEdge(Problem *problem, id item, NSView *root, BOOL vertical,
         NSView *container = containerOf(item);
         int index = indexOfItem(problem, item);
 
-        if (index >= 0)
-            addTerm(e,
-                    problem->items[index].firstVariable +
-                            (vertical ? AttributeTop : AttributeX),
-                    factor);
-        else {
+        if (index >= 0) {
+            e->constant += problem->items[index].place[vertical] * factor;
+            if (vertical == problem->vertical)
+                addTerm(e, problem->items[index].firstVariable + AttributePlace,
+                        factor);
+        } else {
             NSRect frame = [(NSView *) item frame];
             if (!vertical)
                 e->constant += frame.origin.x * factor;
@@ -455,29 +469,43 @@ static void addIntrinsicSize(Solver *solver, Item *item, BOOL vertical,
     double resistance =
             [view contentCompressionResistancePriorityForOrientation:
                             orientation];
-    Expression e = {-length, 0};
+    Expression e = {item->size[vertical] - length, 0};
 
     if (!(length >= 0))
         return;
-    addTerm(&e,
-            item->firstVariable + (vertical ? AttributeHeight : AttributeWidth),
-            1);
+    addTerm(&e, item->firstVariable + AttributeSize, 1);
     addConstraint(solver, &e, NSLayoutRelationLessThanOrEqual,
                   weightOfPriority(hugging > 0 ? hugging : 250));
     addConstraint(solver, &e, NSLayoutRelationGreaterThanOrEqual,
                   weightOfPriority(resistance > 0 ? resistance : 750));
 }
 
+static BOOL isVertical(NSLayoutAttribute attribute) {
+    switch (attribute) {
+    case NSLayoutAttributeTop:
+    case NSLayoutAttributeBottom:
+    case NSLayoutAttributeCenterY:
+    case NSLayoutAttributeHeight:
+    case NSLayoutAttributeFirstBaseline:
+    case NSLayoutAttributeLastBaseline:
+        return YES;
+    default:
+        return NO;
+    }
+}
+
+// Solves the axis that the problem is set to. A constraint between a width and a
+// height decides the height.
 static void solveComponent(Problem *problem, int component, NSView *root,
-                           NSArray *constraints, NSRect *results)
+                           NSArray *constraints)
 {
     Solver solver;
-    int variables = 0;
+    int variables = 0, vertical = problem->vertical ? 1 : 0;
 
     for (int i = 0; i < problem->count; i++)
         if (problem->items[i].component == component) {
             problem->items[i].firstVariable = variables;
-            variables += 4;
+            variables += AttributeCount;
         }
     solverInit(&solver, variables,
                (int) [constraints count] + 3 * variables / 2 + 1);
@@ -486,21 +514,21 @@ static void solveComponent(Problem *problem, int component, NSView *root,
         Item *item = &problem->items[i];
         if (item->component != component)
             continue;
-        for (int attribute = AttributeWidth; attribute <= AttributeHeight;
-             attribute++) {
-            Expression e = {0, 0};
-            addTerm(&e, item->firstVariable + attribute, 1);
-            addConstraint(&solver, &e, NSLayoutRelationGreaterThanOrEqual,
-                          weightOfPriority(1000));
-        }
+        Expression e = {item->size[vertical], 0};
+        addTerm(&e, item->firstVariable + AttributeSize, 1);
+        addConstraint(&solver, &e, NSLayoutRelationGreaterThanOrEqual,
+                      weightOfPriority(1000));
         if ([item->item isKindOfClass: [NSView class]]) {
             NSSize size = intrinsicSize(item->item);
-            addIntrinsicSize(&solver, item, NO, size.width);
-            addIntrinsicSize(&solver, item, YES, size.height);
+            addIntrinsicSize(&solver, item, vertical,
+                             vertical ? size.height : size.width);
         }
     }
 
     for (NSLayoutConstraint *constraint in constraints) {
+        if ((isVertical([constraint firstAttribute]) ||
+             isVertical([constraint secondAttribute])) != problem->vertical)
+            continue;
         Expression e = {-[constraint constant], 0};
         if (!addAttribute(problem, [constraint firstItem],
                           [constraint firstAttribute], root, 1, &e) ||
@@ -514,16 +542,17 @@ static void solveComponent(Problem *problem, int component, NSView *root,
                       weightOfPriority([constraint priority]));
     }
 
+    double *solved = calloc(variables, sizeof(double));
+    for (int i = 0; i < variables; i++)
+        solved[i] = valueOf(&solver, i);
     for (int i = 0; i < problem->count; i++) {
         Item *item = &problem->items[i];
         if (item->component != component)
             continue;
-        results[i] = NSMakeRect(
-                valueOf(&solver, item->firstVariable + AttributeX),
-                valueOf(&solver, item->firstVariable + AttributeTop),
-                valueOf(&solver, item->firstVariable + AttributeWidth),
-                valueOf(&solver, item->firstVariable + AttributeHeight));
+        item->place[vertical] += solved[item->firstVariable + AttributePlace];
+        item->size[vertical] += solved[item->firstVariable + AttributeSize];
     }
+    free(solved);
     solverFree(&solver);
 }
 
@@ -552,7 +581,7 @@ static BOOL applyFrame(id item, NSRect frame) {
 }
 
 BOOL NSLayoutEngineLayOutSubtree(NSView *root) {
-    Problem problem = {NULL, 0, NULL, nil};
+    Problem problem = {NULL, 0, NULL, nil, NO};
     BOOL changed = NO;
 
     problem.indexes = CFDictionaryCreateMutable(NULL, 0, NULL, NULL);
@@ -560,7 +589,6 @@ BOOL NSLayoutEngineLayOutSubtree(NSView *root) {
     collect(&problem, root, YES);
 
     if (problem.count > 0 && [problem.constraints count] > 0) {
-        NSRect *results = calloc(problem.count, sizeof(NSRect));
         BOOL *solved = calloc(problem.count, sizeof(BOOL));
         NSMutableArray **lists = calloc(problem.count, sizeof(id));
 
@@ -594,15 +622,22 @@ BOOL NSLayoutEngineLayOutSubtree(NSView *root) {
         // Views without any constraint stay where they are.
         for (int i = 0; i < problem.count; i++)
             if (lists[i] != nil) {
-                solveComponent(&problem, i, root, lists[i], results);
+                problem.vertical = NO;
+                solveComponent(&problem, i, root, lists[i]);
+                problem.vertical = YES;
+                solveComponent(&problem, i, root, lists[i]);
                 for (int j = 0; j < problem.count; j++)
                     if (problem.items[j].component == i)
                         solved[j] = YES;
             }
         for (int i = 0; i < problem.count; i++)
-            if (solved[i] && applyFrame(problem.items[i].item, results[i]))
+            if (solved[i] &&
+                applyFrame(problem.items[i].item,
+                           NSMakeRect(problem.items[i].place[0],
+                                      problem.items[i].place[1],
+                                      problem.items[i].size[0],
+                                      problem.items[i].size[1])))
                 changed = YES;
-        free(results);
         free(solved);
         free(lists);
     }

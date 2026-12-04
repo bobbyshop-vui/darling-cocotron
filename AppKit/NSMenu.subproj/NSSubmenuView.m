@@ -390,6 +390,10 @@ static NSRect boundsToTitleAreaRect(NSRect rect) {
         topLeft.x = redo.x;
     }
 
+    // A menu taller than the screen starts at its top; see -scrollBranch:by:.
+    if (topLeft.y > NSMaxY(screenVisible))
+        topLeft.y = NSMaxY(screenVisible);
+
     [branch setFrameTopLeftPoint: topLeft];
 }
 
