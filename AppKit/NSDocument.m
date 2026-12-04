@@ -294,17 +294,17 @@ static int untitled_document_number = 0;
         // Only add observers if we have an undoManager we're concerned about
         [[NSNotificationCenter defaultCenter]
                 addObserver: self
-                   selector: @selector(_undoManagerDidUndoChange:)
+                   selector: @selector(_changeWasUndone:)
                        name: NSUndoManagerDidUndoChangeNotification
                      object: _undoManager];
         [[NSNotificationCenter defaultCenter]
                 addObserver: self
-                   selector: @selector(_undoManagerDidRedoChange:)
+                   selector: @selector(_changeWasRedone:)
                        name: NSUndoManagerDidRedoChangeNotification
                      object: _undoManager];
         [[NSNotificationCenter defaultCenter]
                 addObserver: self
-                   selector: @selector(_undoManagerDidCloseGroup:)
+                   selector: @selector(_changeWasDone:)
                        name: NSUndoManagerWillCloseUndoGroupNotification
                      object: _undoManager];
     }
@@ -1438,18 +1438,25 @@ static int untitled_document_number = 0;
     _untitledNumber = number;
 }
 
-- (void) _undoManagerDidUndoChange: (NSNotification *) note {
+// Subclasses override these three to hear about changes, Xcode's among them.
+- (void) _changeWasUndone: (NSNotification *) note {
     [self updateChangeCount: NSChangeUndone];
 }
 
-- (void) _undoManagerDidRedoChange: (NSNotification *) note {
-    [self updateChangeCount: NSChangeDone];
+- (void) _changeWasRedone: (NSNotification *) note {
+    [self updateChangeCount: NSChangeRedone];
 }
 
-- (void) _undoManagerDidCloseGroup: (NSNotification *) note {
-    // FIXME: the following would mark just opened and otherwise pristine
-    // documents as changed
-    //  [self updateChangeCount:NSChangeDone];
+// Only closing an outermost group that isn't empty makes a change.
+- (void) _changeWasDone: (NSNotification *) note {
+    NSUndoManager *undoManager = [note object];
+
+    if ([undoManager isUndoing] || [undoManager isRedoing] ||
+        [undoManager groupingLevel] > 1 ||
+        [[[note userInfo] objectForKey: @"NSUndoManagerGroupIsEmpty"]
+                boolValue])
+        return;
+    [self updateChangeCount: NSChangeDone];
 }
 
 - (BOOL) windowShouldClose: sender {

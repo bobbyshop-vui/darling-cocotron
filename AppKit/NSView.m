@@ -3487,12 +3487,9 @@ static NSView *viewBeingPrinted = nil;
 }
 
 - (BOOL) performKeyEquivalent: (NSEvent *) event {
-    int i, count = [_subviews count];
-
-    for (i = 0; i < count; i++) {
-        NSView *check = [_subviews objectAtIndex: i];
-
-        if ([check performKeyEquivalent: event])
+    // Hidden views don't take part, and an action can change the subviews.
+    for (NSView *check in [[_subviews copy] autorelease]) {
+        if (![check isHidden] && [check performKeyEquivalent: event])
             return YES;
     }
     return NO;

@@ -146,29 +146,36 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     NSInvalidAbstractInvocation();
 }
 
+- (NSUInteger) _indexOfQueuedEventMatchingMask: (NSEventMask) mask {
+    NSUInteger i, count = [_eventQueue count];
+
+    for (i = 0; i < count; i++) {
+        if (NSEventMaskFromType([(NSEvent *) _eventQueue[i] type]) & mask)
+            return i;
+    }
+    return NSNotFound;
+}
+
 - (NSEvent *) nextEventMatchingMask: (NSEventMask) mask
                           untilDate: (NSDate *) untilDate
                              inMode: (NSString *) mode
                             dequeue: (BOOL) dequeue
 {
-    NSEvent *result = nil;
-
-    if ([_eventQueue count])
+    // There is no waiting when an event is here already.
+    if ([self _indexOfQueuedEventMatchingMask: mask] != NSNotFound)
         untilDate = [NSDate date];
 
     [[NSRunLoop currentRunLoop] runMode: mode beforeDate: untilDate];
 
-    while (result == nil && [_eventQueue count] > 0) {
-        NSEvent *event = _eventQueue[0];
+    // Events of other types stay in the queue for whoever asks for them: keys
+    // typed while a view tracks the mouse must not get lost.
+    NSEvent *result = nil;
+    NSUInteger index = [self _indexOfQueuedEventMatchingMask: mask];
 
-        if (!(NSEventMaskFromType([event type]) & mask)) {
-            [_eventQueue removeObjectAtIndex: 0];
-        } else {
-            result = [[event retain] autorelease];
-
-            if (dequeue)
-                [_eventQueue removeObjectAtIndex: 0];
-        }
+    if (index != NSNotFound) {
+        result = [[_eventQueue[index] retain] autorelease];
+        if (dequeue)
+            [_eventQueue removeObjectAtIndex: index];
     }
 
     if (result == nil) {
@@ -184,18 +191,18 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 - (void) discardEventsMatchingMask: (NSEventMask) mask
                        beforeEvent: (NSEvent *) event
 {
-    NSInteger count = [_eventQueue count];
+    NSInteger index = [_eventQueue count];
 
-    while (--count >= 0) {
-        if (_eventQueue[count] == event) {
-            break;
-        }
+    if (event != nil) {
+        NSUInteger found = [_eventQueue indexOfObjectIdenticalTo: event];
+        // (an event that was taken off the queue came before all that are left)
+        index = (found != NSNotFound) ? found : 0;
     }
 
-    while (--count >= 0) {
-        if (NSEventMaskFromType([event type]) & mask) {
-            [_eventQueue removeObjectAtIndex: count];
-        }
+    while (--index >= 0) {
+        NSEvent *check = _eventQueue[index];
+        if (NSEventMaskFromType([check type]) & mask)
+            [_eventQueue removeObjectAtIndex: index];
     }
 }
 

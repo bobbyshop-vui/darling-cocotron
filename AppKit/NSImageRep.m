@@ -365,8 +365,10 @@ static NSMutableArray *_registeredClasses = nil;
 
     CGContextSaveGState(context);
     CGContextTranslateCTM(context, rect.origin.x, rect.origin.y);
-    CGContextScaleCTM(context, rect.size.width / size.width,
-                      rect.size.height / size.height);
+    // (a representation without a size draws at the size of its image)
+    if (size.width > 0 && size.height > 0)
+        CGContextScaleCTM(context, rect.size.width / size.width,
+                          rect.size.height / size.height);
     result = [self draw];
     CGContextRestoreGState(context);
 
