@@ -75,8 +75,12 @@ static void *NSMultipleValueBinderWholeArrayChangeContext;
 // preparedCellAtColumn:row: directly).
 // Test: tests/appkit-table-column-binding-exceptions.m
 - (void) applyToObject: (id) object inRow: (NSInteger) row keyPath: (id) path {
-    [object setValue: [self transformedObject: [[self _objectForRow: row] valueForKeyPath: _valueKeyPath]]
-              forKey: path];
+    id value = [self transformedObject: [[self _objectForRow: row] valueForKeyPath: _valueKeyPath]];
+
+    // no value shows as no text; -setStringValue: raises for nil
+    if (value == nil && [path isEqual: @"stringValue"])
+        value = @"";
+    [object setValue: value forKey: path];
 }
 
 - (void) applyToObject: (id) object inRow: (NSInteger) row {
@@ -85,7 +89,30 @@ static void *NSMultipleValueBinderWholeArrayChangeContext;
                 keyPath: [object _replacementKeyPathForBinding: _binding]];
 }
 
+// The bindings enabled2, editable2, hidden2 and so on add a condition to the binding they are named after, which this
+// returns: a cell is enabled when all of them say so, and hidden when one does. nil for any other binding.
+- (NSString *) conditionalBinding {
+    for (NSString *base in @[ @"enabled", @"editable", @"hidden" ]) {
+        if ([_binding length] > [base length] && [_binding hasPrefix: base] &&
+            [[_binding substringFromIndex: [base length]] integerValue] > 1)
+            return base;
+    }
+    return nil;
+}
+
 - (void) applyToCell: (id) cell inRow: (NSInteger) row {
+    NSString *conditional = [self conditionalBinding];
+
+    if (conditional != nil) {
+        id value = [self transformedObject: [[self _objectForRow: row] valueForKeyPath: _valueKeyPath]];
+        BOOL condition = [value respondsToSelector: @selector(boolValue)] && [value boolValue];
+        BOOL current = [[cell valueForKey: conditional] boolValue];
+
+        condition = [conditional isEqualToString: @"hidden"] ? (current || condition) : (current && condition);
+        [cell setValue: [NSNumber numberWithBool: condition] forKey: conditional];
+        return;
+    }
+
     [self applyToObject: cell
                   inRow: row
                 keyPath: [cell _replacementKeyPathForBinding: _binding]];
@@ -141,7 +168,12 @@ static void *NSMultipleValueBinderWholeArrayChangeContext;
             _valueKeyPath = _keyPath;
             _arrayKeyPath = @"self";
         } else {
-            _valueKeyPath = [components lastObject];
+            // what comes after a controller's arrangedObjects is the path to a value of each object, however long
+            // it is (an object on the way there can be nil)
+            NSString *arranged = @"arrangedObjects.";
+
+            _valueKeyPath = [_keyPath hasPrefix: arranged] ? [_keyPath substringFromIndex: [arranged length]]
+                                                           : [components lastObject];
             _arrayKeyPath =
                     [_keyPath substringToIndex: [_keyPath length] -
                                                 [_valueKeyPath length] - 1];

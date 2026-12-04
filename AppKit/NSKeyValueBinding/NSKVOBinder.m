@@ -299,6 +299,9 @@ NSString *NSFormatDisplayPattern(NSString *pattern, id *values,
     id bindingPath =
             [allBinders[0] bindingPath]; // We want the real one - not "xxxx2"
                                          // fake path from non-main peers
+    // No value shows as no text; -setStringValue: raises for nil.
+    if (value == nil && [bindingPath isEqual: @"stringValue"])
+        value = @"";
     // Like Cocoa, nil bound to a scalar property such as hidden or enabled
     // means NO (0); -setNilValueForKey: would raise.
     if (value == nil && NSKVOBinderKeyIsScalar(_source, bindingPath))

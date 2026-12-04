@@ -26,6 +26,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     NSString *_valueKeyPath;
     BOOL _isObserving;
 }
+- (NSString *) conditionalBinding;
 - (void) applyToCell: (id) cell inRow: (NSInteger) row;
 - (void) applyFromCell: (id) cell inRow: (NSInteger) row;
 - (void) updateRowValues;

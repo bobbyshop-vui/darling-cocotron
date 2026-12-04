@@ -261,15 +261,23 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 }
 
 - (void) prepareCell: (id) cell inRow: (NSInteger) row {
-    id binders = [self _allUsedBinders];
-    NSInteger count = [binders count];
-    int i;
-    for (i = 0; i < count; i++) {
-        id binder = [binders objectAtIndex: i];
-        if ([binder isKindOfClass: [_NSMultipleValueBinder class]]) {
+    NSMutableArray *conditions = nil;
+
+    for (id binder in [self _allUsedBinders]) {
+        if (![binder isKindOfClass: [_NSMultipleValueBinder class]])
+            continue;
+        if ([binder conditionalBinding] == nil) {
             [binder applyToCell: cell inRow: row];
+            continue;
         }
+        if (conditions == nil)
+            conditions = [NSMutableArray array];
+        [conditions addObject: binder];
     }
+
+    // these add to what the others set
+    for (id binder in conditions)
+        [binder applyToCell: cell inRow: row];
 }
 
 - (void) _establishBindingsWithDestinationIfUnbound: (id) dest {
