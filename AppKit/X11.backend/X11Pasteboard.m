@@ -18,6 +18,11 @@ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 #import "X11Pasteboard.h"
+#import <X11/Xatom.h>
+#include <poll.h>
+
+// How long to wait for the application that owns the clipboard.
+static const NSTimeInterval kSelectionTimeout = 2;
 
 @implementation X11Pasteboard
 
@@ -29,7 +34,8 @@ static NSMutableDictionary<NSPasteboardName, X11Pasteboard *> *nameToPboard;
       nameToPboard = [NSMutableDictionary new];
     });
 
-    if ([name isEqual: NSGeneralPboard]) {
+    if ([name isEqual: NSGeneralPboard] ||
+        [name isEqual: NSPasteboardNameGeneral]) {
         name = @"CLIPBOARD";
     }
 
@@ -53,9 +59,8 @@ static NSMutableDictionary<NSPasteboardName, X11Pasteboard *> *nameToPboard;
     int screen = DefaultScreen(_display);
     _window = XCreateSimpleWindow(_display, RootWindow(_display, screen), -10,
                                   -10, 1, 1, 0, 0, 0);
-    XSelectInput(_display, _window,
-                 SelectionClear | SelectionRequest | SelectionNotify |
-                         PropertyNotify);
+    // The selection events are sent without asking for them.
+    XSelectInput(_display, _window, PropertyChangeMask);
 
     [x11Display setWindow: self forID: _window];
 
@@ -74,24 +79,24 @@ static NSMutableDictionary<NSPasteboardName, X11Pasteboard *> *nameToPboard;
 
     _typeToData = [NSMutableDictionary new];
     _typeToOwner = [NSMutableDictionary new];
-
-    _changeCount++;
 }
 
 - (NSInteger) clearContents {
     [self ensureSelectionOwner];
 
-    for (id owner in [_typeToOwner allValues]) {
-        [owner pasteboardChangedOwner: self];
+    for (id owner in [NSSet setWithArray: [_typeToOwner allValues]]) {
+        if ([owner respondsToSelector: @selector(pasteboardChangedOwner:)])
+            [owner pasteboardChangedOwner: self];
     }
     [_typeToOwner removeAllObjects];
     [_typeToData removeAllObjects];
 
-    return _changeCount;
+    return ++_changeCount;
 }
 
 - (void) giveUpSelectionOwner {
-    _changeCount++;
+    if (_typeToData == nil)
+        return;
 
     [self clearContents];
 
@@ -123,8 +128,13 @@ static NSMutableDictionary<NSPasteboardName, X11Pasteboard *> *nameToPboard;
     [self giveUpSelectionOwner];
 }
 
++ (BOOL) isStringType: (NSPasteboardType) type {
+    return [type isEqual: NSStringPboardType] ||
+           [type isEqual: @"public.utf8-plain-text"];
+}
+
 + (NSArray<NSString *> *) targetsForType: (NSPasteboardType) type {
-    if ([type isEqual: NSStringPboardType]) {
+    if ([self isStringType: type]) {
         return @[
             @"UTF8_STRING", @"STRING", @"TEXT", @"text/plain",
             @"text/plain;charset=utf-8"
@@ -145,38 +155,84 @@ static NSMutableDictionary<NSPasteboardName, X11Pasteboard *> *nameToPboard;
     return target;
 }
 
-- (NSData *) readDataFromReceivingProperty {
-    Atom type;
-    unsigned char *propValue = NULL;
-    int format;
-    unsigned long num_items, remaining;
+// Waits for an event of this type for our window.
+- (BOOL) waitForEvent: (XEvent *) event type: (int) type {
+    NSDate *limit = [NSDate dateWithTimeIntervalSinceNow: kSelectionTimeout];
 
-    XGetWindowProperty(_display, _window, _receivingProperty, 0, ~0L, True,
-                       AnyPropertyType, &type, &format, &num_items, &remaining,
-                       &propValue);
+    while (!XCheckTypedWindowEvent(_display, _window, type, event)) {
+        NSTimeInterval left = [limit timeIntervalSinceNow];
+        if (left <= 0)
+            return NO;
 
-    if (type == None) {
-        return nil;
+        struct pollfd fd = {ConnectionNumber(_display), POLLIN, 0};
+        poll(&fd, 1, MIN(left * 1000 + 1, 100));
     }
+    return YES;
+}
 
-    if (type == XInternAtom(_display, "INCR", False)) {
-        NSLog(@"Unimplemented: INCR support");
+- (NSData *) readReceivingPropertyOfType: (Atom *) type format: (int *) format {
+    unsigned char *value = NULL;
+    unsigned long items = 0, remaining;
+
+    XGetWindowProperty(_display, _window, _receivingProperty, 0, 0x1FFFFFFF,
+                       True, AnyPropertyType, type, format, &items, &remaining,
+                       &value);
+    if (*type == None)
         return nil;
-    }
 
-    if (format != 8) {
-        // ???
-        XFree(propValue);
-        return nil;
-    }
-
-    NSData *data = [NSData dataWithBytes: propValue length: num_items];
-    XFree(propValue);
-
+    // Xlib returns items of 32 bits as longs.
+    NSUInteger size = *format == 32 ? sizeof(long) : *format / 8;
+    NSData *data = [NSData dataWithBytes: value length: items * size];
+    XFree(value);
     return data;
 }
 
+// Asks the application that owns the selection for it. `format` is 8 for data
+// and 32 for a list of atoms.
+- (NSData *) dataForTarget: (NSString *) target format: (int) expectedFormat {
+    Atom type;
+    int format;
+    XEvent event;
+
+    // Drop what a request that timed out left.
+    while (XCheckTypedWindowEvent(_display, _window, SelectionNotify, &event))
+        ;
+    XDeleteProperty(_display, _window, _receivingProperty);
+    XConvertSelection(_display, _selectionName,
+                      XInternAtom(_display, [target UTF8String], False),
+                      _receivingProperty, _window,
+                      CurrentTime); // FIXME: don't use CurrentTime
+    if (![self waitForEvent: &event type: SelectionNotify] ||
+        event.xselection.property == None)
+        return nil;
+
+    while (XCheckTypedWindowEvent(_display, _window, PropertyNotify, &event))
+        ;
+    NSData *data = [self readReceivingPropertyOfType: &type format: &format];
+
+    if (data != nil && type == XInternAtom(_display, "INCR", False)) {
+        // Large data comes in pieces. The last one is empty.
+        NSMutableData *all = [NSMutableData data];
+        while ([self waitForEvent: &event type: PropertyNotify]) {
+            if (event.xproperty.atom != _receivingProperty ||
+                event.xproperty.state != PropertyNewValue)
+                continue;
+            data = [self readReceivingPropertyOfType: &type format: &format];
+            if (data == nil)
+                return nil;
+            if ([data length] == 0)
+                return format == expectedFormat ? all : nil;
+            [all appendData: data];
+        }
+        return nil;
+    }
+
+    return format == expectedFormat ? data : nil;
+}
+
 - (NSData *) dataForType: (NSPasteboardType) type {
+    if (type == nil)
+        return nil;
 
     if (_typeToOwner != nil) {
         // We're the owner; just fetch the data directly.
@@ -185,32 +241,22 @@ static NSMutableDictionary<NSPasteboardName, X11Pasteboard *> *nameToPboard;
         return _typeToData[type];
     }
 
-    NSString *target = [X11Pasteboard targetsForType: type][0];
-    Atom targetAtom = XInternAtom(_display, [target UTF8String], False);
-    XConvertSelection(_display, _selectionName, targetAtom, _receivingProperty,
-                      _window, CurrentTime); // FIXME: don't use CurrentTime
+    return [self dataForTarget: [X11Pasteboard targetsForType: type][0]
+                        format: 8];
+}
 
-    _selectionNotifyResult = WAITING;
-    while (_selectionNotifyResult == WAITING) {
-        [[NSDisplay currentDisplay]
-                nextEventMatchingMask: NSAnyEventMask
-                            untilDate: [NSDate distantFuture]
-                               inMode: NSDefaultRunLoopMode
-                              dequeue: NO];
-    }
-
-    return [self readDataFromReceivingProperty];
+static NSStringEncoding encodingForType(NSPasteboardType type) {
+    return [type isEqual: @"public.utf16-plain-text"] ? NSUnicodeStringEncoding
+                                                      : NSUTF8StringEncoding;
 }
 
 - (NSString *) stringForType: (NSPasteboardType) type {
     NSData *data = [self dataForType: type];
+    if (data == nil)
+        return nil;
 
-    NSStringEncoding encoding = NSUnicodeStringEncoding;
-    if ([type isEqual: NSStringPboardType]) {
-        encoding = NSUTF8StringEncoding;
-    }
     return [[[NSString alloc] initWithData: data
-                                  encoding: encoding] autorelease];
+                                  encoding: encodingForType(type)] autorelease];
 }
 
 - (NSInteger) addTypes: (NSArray<NSPasteboardType> *) types
@@ -218,7 +264,8 @@ static NSMutableDictionary<NSPasteboardName, X11Pasteboard *> *nameToPboard;
 {
     [self ensureSelectionOwner];
     for (NSPasteboardType type in types) {
-        [_typeToData removeObjectForKey: type];
+        // Without an owner the data is set later, but the type is there.
+        _typeToData[type] = owner == nil ? [NSData data] : nil;
         _typeToOwner[type] = owner;
     }
     return _changeCount;
@@ -232,6 +279,9 @@ static NSMutableDictionary<NSPasteboardName, X11Pasteboard *> *nameToPboard;
 }
 
 - (BOOL) setData: (NSData *) data forType: (NSPasteboardType) type {
+    if (data == nil || type == nil)
+        return NO;
+
     [self ensureSelectionOwner];
     // Make sure to retain data before releasing the owner,
     // because it might be the owner that is providing us
@@ -243,25 +293,32 @@ static NSMutableDictionary<NSPasteboardName, X11Pasteboard *> *nameToPboard;
 }
 
 - (BOOL) setString: (NSString *) string forType: (NSPasteboardType) type {
-    NSStringEncoding encoding = NSUnicodeStringEncoding;
-    if ([type isEqual: NSStringPboardType]) {
-        encoding = NSUTF8StringEncoding;
-    }
-    NSData *data = [string dataUsingEncoding: encoding];
+    NSData *data = [string dataUsingEncoding: encodingForType(type)];
     return [self setData: data forType: type];
 }
 
 - (NSArray<NSPasteboardType> *) types {
-    return [[_typeToData allKeys]
-            arrayByAddingObjectsFromArray: [_typeToOwner allKeys]];
+    if (_typeToData != nil)
+        return [[_typeToData allKeys]
+                arrayByAddingObjectsFromArray: [_typeToOwner allKeys]];
+
+    NSMutableArray<NSPasteboardType> *types = [NSMutableArray array];
+    NSData *targets = [self dataForTarget: @"TARGETS" format: 32];
+    const long *atoms = [targets bytes];
+
+    for (NSUInteger i = 0; i < [targets length] / sizeof(long); i++) {
+        char *name = XGetAtomName(_display, atoms[i]);
+        NSPasteboardType type =
+                [X11Pasteboard typeForTarget: [NSString stringWithUTF8String: name]];
+        XFree(name);
+        if (![types containsObject: type])
+            [types addObject: type];
+    }
+    return types;
 }
 
 - (void) selectionNotify: (XSelectionEvent *) event {
-    if (event->property == None) {
-        _selectionNotifyResult = NONE;
-    } else {
-        _selectionNotifyResult = SUCCESS;
-    }
+    // -dataForTarget:format: takes these from the queue.
 }
 
 - (void) selectionRequest: (XSelectionRequestEvent *) event {
@@ -294,7 +351,7 @@ static NSMutableDictionary<NSPasteboardName, X11Pasteboard *> *nameToPboard;
             NSArray<NSString *> *ts = [X11Pasteboard targetsForType: type];
             count += [ts count];
         }
-        Atom targets[count];
+        long targets[count];
         size_t i = 0;
         for (NSPasteboardType type in types) {
             NSArray<NSString *> *ts = [X11Pasteboard targetsForType: type];
@@ -305,13 +362,16 @@ static NSMutableDictionary<NSPasteboardName, X11Pasteboard *> *nameToPboard;
         targets[i++] = event->target; // TARGETS itself
 
         XChangeProperty(_display, event->requestor, event->property,
-                        event->target, 32, PropModeReplace,
+                        XA_ATOM, 32, PropModeReplace,
                         (unsigned char *) targets, count);
         reply(YES);
         return;
     }
 
     NSPasteboardType type = [X11Pasteboard typeForTarget: target];
+    if ([type isEqual: NSStringPboardType] &&
+        ![[self types] containsObject: type])
+        type = @"public.utf8-plain-text";
 
     id<NSPasteboardTypeOwner> owner = _typeToOwner[type];
     [owner pasteboard: self provideDataForType: type];

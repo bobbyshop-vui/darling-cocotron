@@ -33,7 +33,6 @@ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
     NSInteger _changeCount;
 
     Atom _receivingProperty;
-    enum { WAITING, SUCCESS, NONE } _selectionNotifyResult;
 }
 
 - (instancetype) initWithName: (NSPasteboardName) name;
