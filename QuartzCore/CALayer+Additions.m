@@ -56,11 +56,6 @@ static CGPoint CALayerPointFromSuperlayer(CALayer *layer, CGPoint point) {
 
 @implementation CALayer (Additions)
 
-- (id) NS_view {
-    return [[_attributes objectForKey: CALayerHostViewKey]
-            nonretainedObjectValue];
-}
-
 - (BOOL) containsPoint: (CGPoint) point {
     return CGRectContainsPoint(_bounds, point);
 }

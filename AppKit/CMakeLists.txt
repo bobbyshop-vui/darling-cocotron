@@ -153,7 +153,7 @@ set(AppKit_sources
 	NSTrackingArea+Additions.m
 	NSTreeNode+Additions.m
 	NSURL+Additions.m
-	NSViewBackingLayer+Additions.m
+	CALayer+NSViewOwner.m
 	NSViewController+Additions.m
 	NSWindow+Additions.m
 	NSWorkspace+Additions.m

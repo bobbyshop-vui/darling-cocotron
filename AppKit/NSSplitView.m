@@ -1021,6 +1021,8 @@ static CGFloat constrainTo(CGFloat value, CGFloat min, CGFloat max) {
 // The divider can move until the subview before it is empty (minimum) or the
 // subview after it is, leaving only the divider (maximum); a delegate may
 // narrow that range.
+// A possible position depends on the bounds and the other dividers only. The delegate's
+// constraints say which of the possible ones are allowed (see -setPosition:ofDividerAtIndex:).
 - (CGFloat) minPossiblePositionOfDividerAtIndex: (int) index {
     NSArray *arranged = [self _arrangedList];
 
@@ -1029,12 +1031,6 @@ static CGFloat constrainTo(CGFloat value, CGFloat min, CGFloat max) {
 
     NSRect frame = [[arranged objectAtIndex: index] frame];
     CGFloat min = [self isVertical] ? NSMinX(frame) : NSMinY(frame);
-
-    if ([NS_EXTRA(NSSplitView, self)->_delegate respondsToSelector: @selector
-                   (splitView:constrainMinCoordinate:ofSubviewAt:)])
-        min = [NS_EXTRA(NSSplitView, self)->_delegate splitView: self
-                    constrainMinCoordinate: min
-                               ofSubviewAt: index];
     return min;
 }
 
@@ -1046,12 +1042,6 @@ static CGFloat constrainTo(CGFloat value, CGFloat min, CGFloat max) {
 
     NSRect frame = [[arranged objectAtIndex: index + 1] frame];
     CGFloat max = ([self isVertical] ? NSMaxX(frame) : NSMaxY(frame)) - [self dividerThickness];
-
-    if ([NS_EXTRA(NSSplitView, self)->_delegate respondsToSelector: @selector
-                   (splitView:constrainMaxCoordinate:ofSubviewAt:)])
-        max = [NS_EXTRA(NSSplitView, self)->_delegate splitView: self
-                    constrainMaxCoordinate: max
-                               ofSubviewAt: index];
     return max;
 }
 

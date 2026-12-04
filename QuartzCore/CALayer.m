@@ -159,6 +159,9 @@ NSString *const CAToneMapModeIfSupported = @"ifSupported";
     [NS_EXTRA(CALayer, self)->_sublayers makeObjectsPerformSelector: @selector(_setContext:)
                                 withObject: NS_EXTRA(CALayer, self)->_context];
     [self setNeedsLayout];
+    // AppKit adds this method, for the layers of views.
+    if ([self respondsToSelector: @selector(_viewSublayersDidChange)])
+        [self performSelector: @selector(_viewSublayersDidChange)];
 }
 
 - (id<CALayerDelegate>) delegate {

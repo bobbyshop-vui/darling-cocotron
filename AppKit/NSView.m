@@ -245,6 +245,13 @@ static void postViewMovedInWindow(NSView *view) {
 }
 @end
 
+@interface CALayer (NSViewOwner)
+- (void) _setOwningView: (NSView *) view;
+- (id) NS_view;
+- (void) _setHostedByView: (BOOL) value;
+- (BOOL) _isHostedByView;
+@end
+
 @implementation NSView
 
 // A view that has an identifier and invalidated its restorable state is asked to encode it
@@ -815,6 +822,8 @@ typedef struct __VFlags {
     if (NS_EXTRA(NSView, self)->_rectsBeingRedrawn != NULL) {
         NSZoneFree(NULL, NS_EXTRA(NSView, self)->_rectsBeingRedrawn);
     }
+    if ([_layer NS_view] == self)
+        [_layer _setOwningView: nil];
     [_layer release];
 
     [NS_EXTRA(NSView, self)->_layerContext invalidate];
@@ -946,7 +955,7 @@ static void configureLayerPosition(NSView *self) {
     if ([layer superlayer] == nil) {
         [layer setAnchorPoint: CGPointMake(0, 0)];
         [layer setPosition: CGPointMake(0, 0)];
-    } else if (superview != nil && [superview isFlipped]) {
+    } else if (superview != nil && [superview isFlipped] && ![[layer superlayer] contentsAreFlipped]) {
         NSRect superBounds = superview->_bounds;
 
         [layer setAnchorPoint: CGPointMake(0, 1)];
@@ -995,6 +1004,44 @@ static void configureLayerMask(NSView *self) {
     [self->_layer setMask: [mask layer]];
 }
 
+// Whether the view's layer has sublayers that are not the layers of its subviews.
+static BOOL hasOwnSublayers(NSView *self) {
+    for (CALayer *sublayer in [self->_layer sublayers]) {
+        if ([sublayer isKindOfClass: [NSViewBackingLayer class]])
+            continue;
+        BOOL found = NO;
+        for (NSView *subview in self->_subviews)
+            if (subview->_layer == sublayer)
+                found = YES;
+        if (!found)
+            return YES;
+    }
+    return NO;
+}
+
+// The sublayers that an application adds to the layer of a flipped view are placed with
+// the y axis pointing down, as the view has it, so such a layer is flipped itself.
+static void configureLayerFlipping(NSView *self) {
+    CALayer *layer = self->_layer;
+
+    BOOL flipped = ([self isFlipped] && hasOwnSublayers(self)) != [[layer superlayer] contentsAreFlipped];
+    // A layer that the application gave the view keeps what the application set.
+    if ([layer isGeometryFlipped] == flipped || (!flipped && [layer _isHostedByView]))
+        return;
+    [layer setGeometryFlipped: flipped];
+    for (NSView *subview in self->_subviews)
+        configureLayerGeometry(subview);
+}
+
+- (void) _layerSublayersDidChange {
+    if ([self isFlipped]) {
+        [CATransaction begin];
+        [CATransaction setDisableActions: YES];
+        configureLayerFlipping(self);
+        [CATransaction commit];
+    }
+}
+
 static inline void configureLayerGeometry(NSView *self) {
     CALayer *layer = self->_layer;
 
@@ -1003,6 +1050,8 @@ static inline void configureLayerGeometry(NSView *self) {
 
     [CATransaction begin];
     [CATransaction setDisableActions: YES];
+
+    configureLayerFlipping(self);
 
     configureLayerPosition(self);
     [layer setBounds: self->_bounds];
@@ -3144,6 +3193,7 @@ static char inputContextKey;
 
     if (_layer == nil) {
         _layer = [[self makeBackingLayer] retain];
+        [_layer _setOwningView: self];
         [_layer setOpacity: NS_EXTRA(NSView, self)->_alphaValue];
         configureLayerGeometry(self);
         configureLayerMask(self);
@@ -3223,10 +3273,12 @@ static char inputContextKey;
             }
         } else if (value == nil) {
             [self _removeLayerFromSuperlayer];
+            [_layer _setOwningView: nil];
             [_layer release];
             _layer = nil;
         } else {
             [[_superview layer] replaceSublayer: _layer with: value];
+            [_layer _setOwningView: nil];
             [_layer release];
             _layer = value;
 
@@ -3242,8 +3294,11 @@ static char inputContextKey;
             else
                 [self _createLayerContextIfNeeded];
         }
+        [_layer _setOwningView: self];
+        [_layer _setHostedByView: YES];
         configureLayerFrameTransform(self);
         configureLayerMask(self);
+        [self _layerSublayersDidChange];
 
         [_subviews
                 makeObjectsPerformSelector: @selector(_addLayerToSuperlayer)];
