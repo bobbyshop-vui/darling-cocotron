@@ -28,6 +28,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSTableCornerView.h>
 #import <Foundation/NSKeyedArchiver.h>
+#import <Foundation/NSProcessInfo.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSThread.h>
 #import <objc/runtime.h>
@@ -65,6 +66,41 @@ static NSBundle *NSNibBundleForPath(NSString *path) {
         dir = [dir stringByDeletingLastPathComponent];
     }
     return nil;
+}
+
+/*
+ * A nib directory can have an archive per system version, named after the oldest
+ * one that reads it (keyedobjects-101300.nib is for 10.13.0 and later), and
+ * keyedobjects.nib for systems older than all of these.  Returns the archive for
+ * the running system, or nil if the nib isn't keyed.
+ */
+static NSString *NSNibKeyedObjectsPath(NSString *directory) {
+    NSFileManager *files = [NSFileManager defaultManager];
+    NSString *plain = [directory stringByAppendingPathComponent: @"keyedobjects.nib"];
+    NSOperatingSystemVersion system = [[NSProcessInfo processInfo] operatingSystemVersion];
+    NSInteger running = system.majorVersion * 10000 + system.minorVersion * 100 + system.patchVersion;
+    NSInteger bestVersion = 0, oldestVersion = NSIntegerMax;
+    NSString *best = nil, *oldest = nil;
+
+    for (NSString *name in [files contentsOfDirectoryAtPath: directory error: NULL]) {
+        if (![name hasPrefix: @"keyedobjects-"] || ![name hasSuffix: @".nib"])
+            continue;
+        NSInteger version = [[name substringFromIndex: [@"keyedobjects-" length]] integerValue];
+        if (version <= running && version > bestVersion) {
+            bestVersion = version;
+            best = name;
+        }
+        if (version < oldestVersion) {
+            oldestVersion = version;
+            oldest = name;
+        }
+    }
+
+    if (best != nil)
+        return [directory stringByAppendingPathComponent: best];
+    if ([files fileExistsAtPath: plain])
+        return plain;
+    return oldest != nil ? [directory stringByAppendingPathComponent: oldest] : nil;
 }
 
 NSBundle *NSNibCurrentLoadingBundle(void) {
@@ -118,10 +154,9 @@ NSString *const NSNibTopLevelObjects = @"NSNibTopLevelObjects";
         return nil;
     }
     if (isDirectory) {
-        objects = [[path stringByAppendingPathComponent: @"keyedobjects"]
-                stringByAppendingPathExtension: @"nib"];
+        objects = NSNibKeyedObjectsPath(path);
 
-        if ([[NSFileManager defaultManager] fileExistsAtPath: objects])
+        if (objects != nil)
             _flags._isKeyed = TRUE;
         else
             objects = [[path stringByAppendingPathComponent: @"objects"]
