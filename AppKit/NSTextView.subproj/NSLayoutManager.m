@@ -1777,6 +1777,29 @@ static inline void _appendRectToCache(NSLayoutManager *self, NSRect rect) {
     [self drawSelectionAtPoint: origin];
 }
 
+- (NSColor *) _lineColorForAttribute: (NSString *) attribute
+                   atCharacterIndex: (NSUInteger) index {
+    NSDictionary *attributes = [_textStorage attributesAtIndex: index
+                                               effectiveRange: NULL];
+    NSDictionary *temporary = [self temporaryAttributesAtCharacterIndex: index
+                                                            effectiveRange: NULL];
+    if ([temporary count] > 0 && [_delegate respondsToSelector:
+            @selector(layoutManager:shouldUseTemporaryAttributes:forDrawingToScreen:atCharacterIndex:effectiveRange:)]) {
+        temporary = [_delegate layoutManager: self
+                shouldUseTemporaryAttributes: temporary
+                          forDrawingToScreen: [[NSGraphicsContext currentContext] isDrawingToScreen]
+                            atCharacterIndex: index
+                              effectiveRange: NULL];
+    }
+
+    NSColor *color = [temporary objectForKey: attribute];
+    if (!color)
+        color = [attributes objectForKey: attribute];
+    if (!color)
+        color = [temporary objectForKey: NSForegroundColorAttributeName];
+    return color ?: NSForegroundColorAttributeInDictionary(attributes);
+}
+
 - (void) drawUnderlineForGlyphRange: (NSRange) glyphRange
                       underlineType: (NSInteger) underlineVal
                      baselineOffset: (CGFloat) baselineOffset
@@ -1837,46 +1860,8 @@ static inline void _appendRectToCache(NSLayoutManager *self, NSRect rect) {
         [path relativeLineToPoint: NSMakePoint(width, 0)];
     }
 
-    NSDictionary *attributes =
-            [_textStorage attributesAtIndex: characterRange.location
-                             effectiveRange: NULL];
-    // Don't forget the temporary attributes
-    NSDictionary *tmpAttrs =
-            [self temporaryAttributesAtCharacterIndex: characterRange.location
-                                       effectiveRange: NULL];
-    if ([tmpAttrs count] > 0) {
-        BOOL checkTemporaryAttributesUsage = [_delegate
-                respondsToSelector: @selector
-                (layoutManager:
-                        shouldUseTemporaryAttributes:forDrawingToScreen
-                                                    :atCharacterIndex
-                                                    :effectiveRange:)];
-        if (checkTemporaryAttributesUsage) {
-            tmpAttrs = [_delegate layoutManager: self
-                    shouldUseTemporaryAttributes: tmpAttrs
-                              forDrawingToScreen: [[NSGraphicsContext
-                                                          currentContext]
-                                                          isDrawingToScreen]
-                                atCharacterIndex: characterRange.location
-                                  effectiveRange: NULL];
-        }
-        NSMutableDictionary *dict = [[attributes mutableCopy] autorelease];
-        [dict addEntriesFromDictionary: tmpAttrs];
-        attributes = dict;
-    }
-
-    NSColor *underlineColor =
-            [attributes objectForKey: NSUnderlineColorAttributeName];
-    if (underlineColor == nil) {
-        // Default to foreground color attribute...
-        underlineColor =
-                [attributes objectForKey: NSForegroundColorAttributeName];
-        if (underlineColor == nil) {
-            // ... and to black if still no luck
-            underlineColor = [NSColor blackColor];
-        }
-    }
-    [underlineColor set];
+    [[self _lineColorForAttribute: NSUnderlineColorAttributeName
+                  atCharacterIndex: characterRange.location] set];
     [path stroke];
 }
 
@@ -1951,15 +1936,8 @@ static inline void _appendRectToCache(NSLayoutManager *self, NSRect rect) {
         [path relativeLineToPoint: NSMakePoint(width, 0)];
     }
 
-    NSDictionary *attributes =
-            [_textStorage attributesAtIndex: characterRange.location
-                             effectiveRange: NULL];
-    NSColor *underlineColor =
-            [attributes objectForKey: NSUnderlineColorAttributeName];
-    if (underlineColor == nil) {
-        underlineColor = [NSColor blackColor];
-    }
-    [underlineColor set];
+    [[self _lineColorForAttribute: NSStrikethroughColorAttributeName
+                  atCharacterIndex: characterRange.location] set];
     [path stroke];
 }
 
@@ -2094,12 +2072,6 @@ static inline void _appendRectToCache(NSLayoutManager *self, NSRect rect) {
         }
 
         if (strikeThru) {
-            // Make sure we've got a good strikeThru color
-            NSColor *strikeThruColor = [attributes
-                    objectForKey: NSStrikethroughColorAttributeName];
-            if (strikeThruColor == nil) {
-                strikeThruColor = [NSColor blackColor];
-            }
             [self strikethroughGlyphRange: glyphRange
                          strikethroughType: NSUnderlineStyleThick
                           lineFragmentRect: lineRect

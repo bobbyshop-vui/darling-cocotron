@@ -333,6 +333,17 @@ static inline id mutableCopyWithZone(NSParagraphStyle *self, NSZone *zone) {
              [_textLists isEqual: other->_textLists]));
 }
 
+- (NSUInteger) hash {
+    // Integral properties keep the hash consistent with equality for signed zero.
+    NSUInteger result = (NSUInteger) _headerLevel;
+    result = result * 33u + (NSUInteger) _writingDirection;
+    result = result * 33u + (NSUInteger) _alignment;
+    result = result * 33u + (NSUInteger) _lineBreakMode;
+    result = result * 33u + [_tabStops count];
+    result = result * 33u + [_textBlocks count];
+    return result * 33u + [_textLists count];
+}
+
 - (NSString *) description {
     NSMutableString *tabsString = [NSMutableString stringWithString: @" (\n"];
 
