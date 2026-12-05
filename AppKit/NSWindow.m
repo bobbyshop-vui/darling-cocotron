@@ -509,6 +509,7 @@ static NSInteger NSWindowIndexForEdge(NSRectEdge edge) {
     _styleMask = styleMask;
     _backingType = backing;
     _isDeferred = defer;
+    _alphaValue = 1.0;
 
     _frame = [self frameRectForContentRect: contentRect];
     _frame = [self constrainFrameRect: _frame toScreen: [NSScreen mainScreen]];

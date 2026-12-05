@@ -369,6 +369,11 @@ static const char NSStackViewDelegateKey;
         if (_detachesHiddenViews && [v isHidden])
             continue;
         NSSize size = [v frame].size;
+        NSSize intrinsic = [v intrinsicContentSize];
+        if (intrinsic.width >= 0)
+            size.width = MAX(size.width, intrinsic.width);
+        if (intrinsic.height >= 0)
+            size.height = MAX(size.height, intrinsic.height);
         NSNumber *custom = [_customSpacing objectForKey:[self _keyForView:v]];
         length += gap + (vertical ? size.height : size.width);
         thickness = MAX(thickness, vertical ? size.width : size.height);
@@ -411,6 +416,13 @@ static const char NSStackViewDelegateKey;
     for (NSUInteger i = 0; i < count; i++) {
         NSView *v = [visible objectAtIndex:i];
         NSRect f = [v frame];
+        if (_distribution == NSStackViewDistributionGravityAreas) {
+            NSSize intrinsic = [v intrinsicContentSize];
+            if (vertical && intrinsic.height >= 0)
+                f.size.height = MAX(f.size.height, intrinsic.height);
+            else if (!vertical && intrinsic.width >= 0)
+                f.size.width = MAX(f.size.width, intrinsic.width);
+        }
         NSNumber *custom = [_customSpacing objectForKey:[self _keyForView:v]];
         CGFloat gap = custom ? [custom doubleValue] : _spacing;
 

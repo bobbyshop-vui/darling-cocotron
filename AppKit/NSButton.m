@@ -29,6 +29,11 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 @implementation NSButton
 
+- (NSSize) intrinsicContentSize {
+    NSCell *cell = [self cell];
+    return cell != nil ? [cell cellSize] : [super intrinsicContentSize];
+}
+
 + (Class) cellClass {
     return [NSButtonCell class];
 }
