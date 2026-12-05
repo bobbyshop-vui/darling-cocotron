@@ -46,6 +46,7 @@ typedef enum {
 @interface O2ColorSpace : NSObject <NSCopying> {
     O2ColorSpaceModel _type;
     BOOL _isPlatformRGB;
+    BOOL _isDeviceDependent;
     CFStringRef _name;
 }
 
@@ -64,6 +65,7 @@ O2ColorSpaceRef O2ColorSpaceCreateDeviceN(const char **names,
 
 O2ColorSpaceRef O2ColorSpaceCreatePlatformRGB(void);
 BOOL O2ColorSpaceIsPlatformRGB(O2ColorSpaceRef self);
+BOOL O2ColorSpaceIsDeviceDependent(O2ColorSpaceRef self);
 
 size_t O2ColorSpaceGetNumberOfComponents(O2ColorSpaceRef self);
 

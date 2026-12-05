@@ -468,7 +468,7 @@ static void drawRoundedBezel(CGContextRef context, CGRect frame) {
 
 - (id) _replacementKeyPathForBinding: (id) binding {
     if ([binding isEqual: @"value"])
-        return @"stringValue";
+        return @"objectValue";
     return [super _replacementKeyPathForBinding: binding];
 }
 

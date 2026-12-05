@@ -21,6 +21,7 @@
 #import <Foundation/Foundation.h>
 
 #import <AppKit/NSLayoutConstraint.h>
+#import <AppKit/NSAnimation.h>
 
 @class NSViewController;
 
@@ -30,12 +31,21 @@ typedef NS_ENUM(NSInteger, NSSplitViewItemBehavior) {
     NSSplitViewItemBehaviorContentList,
 };
 
-@interface NSSplitViewItem : NSObject <NSCoding> {
+typedef NS_ENUM(NSInteger, NSTitlebarSeparatorStyle) {
+    NSTitlebarSeparatorStyleAutomatic = 0,
+    NSTitlebarSeparatorStyleNone = 1,
+    NSTitlebarSeparatorStyleLine = 2,
+    NSTitlebarSeparatorStyleShadow = 3,
+};
+
+@interface NSSplitViewItem : NSObject <NSCoding, NSAnimatablePropertyContainer> {
     NSViewController *_viewController;
     NSSplitViewItemBehavior _behavior;
     BOOL _canCollapse;
     BOOL _collapsed;
     BOOL _springLoaded;
+    BOOL _automaticallyAdjustsSafeAreaInsets;
+    NSTitlebarSeparatorStyle _titlebarSeparatorStyle;
     NSLayoutPriority _holdingPriority;
 }
 
@@ -56,5 +66,9 @@ typedef NS_ENUM(NSInteger, NSSplitViewItemBehavior) {
 - (void) setHoldingPriority: (NSLayoutPriority) holdingPriority;
 - (BOOL) isSpringLoaded;
 - (void) setSpringLoaded: (BOOL) springLoaded;
+- (BOOL) automaticallyAdjustsSafeAreaInsets;
+- (void) setAutomaticallyAdjustsSafeAreaInsets: (BOOL) automaticallyAdjustsSafeAreaInsets;
+- (NSTitlebarSeparatorStyle) titlebarSeparatorStyle;
+- (void) setTitlebarSeparatorStyle: (NSTitlebarSeparatorStyle) titlebarSeparatorStyle;
 
 @end

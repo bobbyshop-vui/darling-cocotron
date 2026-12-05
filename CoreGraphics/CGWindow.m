@@ -70,6 +70,11 @@ const CFStringRef kCGWindowIsOnscreen = CFSTR("kCGWindowIsOnscreen");
     O2InvalidAbstractInvocation();
 }
 
+- (void) setMinSize: (NSSize) minSize maxSize: (NSSize) maxSize {
+    (void) minSize;
+    (void) maxSize;
+}
+
 - (void) setTitle: (NSString *) title {
     O2InvalidAbstractInvocation();
 }

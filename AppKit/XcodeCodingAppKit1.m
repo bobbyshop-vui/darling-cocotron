@@ -478,6 +478,10 @@ static void XcodeDecodeBytes(NSCoder *coder, NSString *key, void *destination,
         [self setHoldingPriority:(NSLayoutPriority)
                 [coder decodeDoubleForKey:@"NSSplitViewItemHoldingPriority"]];
         [self setSpringLoaded:[coder decodeBoolForKey:@"NSSplitViewItemSpringLoaded"]];
+        [self setAutomaticallyAdjustsSafeAreaInsets:
+                [coder decodeBoolForKey:@"NSSplitViewItemAutomaticallyAdjustsSafeAreaInsets"]];
+        [self setTitlebarSeparatorStyle:(NSTitlebarSeparatorStyle)
+                [coder decodeIntegerForKey:@"NSSplitViewItemTitlebarSeparatorStyle"]];
     }
     return self;
 }
@@ -495,6 +499,10 @@ static void XcodeDecodeBytes(NSCoder *coder, NSString *key, void *destination,
                  forKey:@"NSSplitViewItemHoldingPriority"];
     [coder encodeBool:[self isSpringLoaded]
                forKey:@"NSSplitViewItemSpringLoaded"];
+    [coder encodeBool:[self automaticallyAdjustsSafeAreaInsets]
+               forKey:@"NSSplitViewItemAutomaticallyAdjustsSafeAreaInsets"];
+    [coder encodeInteger:[self titlebarSeparatorStyle]
+                   forKey:@"NSSplitViewItemTitlebarSeparatorStyle"];
 }
 
 @end

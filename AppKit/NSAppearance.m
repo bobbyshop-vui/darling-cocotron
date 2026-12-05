@@ -18,6 +18,7 @@
 */
 
 #import <AppKit/NSAppearance.h>
+#import <Foundation/NSThread.h>
 
 NSString *const NSAppearanceNameAqua = @"NSAppearanceNameAqua";
 NSString *const NSAppearanceNameDarkAqua = @"NSAppearanceNameDarkAqua";
@@ -42,24 +43,46 @@ NSString *const NSAppearanceNameControlStrip =
 
 @implementation NSAppearance
 
-static NSAppearance *_currentAppearance = nil;
 static NSMutableDictionary *_namedAppearances = nil;
+static NSString *const NSAppearanceDrawingStackKey = @"NSAppearanceDrawingStack";
+static NSString *const NSAppearanceThreadCurrentKey = @"NSAppearanceThreadCurrent";
+
++ (NSMutableArray *)_drawingAppearanceStackForCurrentThread
+{
+    NSMutableDictionary *threadDictionary =
+            [[NSThread currentThread] threadDictionary];
+    NSMutableArray *stack = [threadDictionary objectForKey:NSAppearanceDrawingStackKey];
+    if (stack == nil) {
+        stack = [NSMutableArray array];
+        [threadDictionary setObject:stack forKey:NSAppearanceDrawingStackKey];
+    }
+    return stack;
+}
 
 + (NSAppearance *) currentAppearance {
-    @synchronized(self) {
-        if (_currentAppearance == nil)
-            return [self appearanceNamed: NSAppearanceNameAqua];
-        return _currentAppearance;
-    }
+    NSArray *stack = [[[NSThread currentThread] threadDictionary]
+            objectForKey:NSAppearanceDrawingStackKey];
+    if ([stack count] > 0)
+        return [stack lastObject];
+    NSAppearance *threadAppearance = [[[NSThread currentThread] threadDictionary]
+            objectForKey:NSAppearanceThreadCurrentKey];
+    if (threadAppearance != nil)
+        return threadAppearance;
+    return [self appearanceNamed: NSAppearanceNameAqua];
 }
 
 + (void) setCurrentAppearance: (NSAppearance *) appearance {
-    @synchronized(self) {
-        if (appearance != _currentAppearance) {
-            [_currentAppearance release];
-            _currentAppearance = [appearance retain];
-        }
-    }
+    NSMutableDictionary *threadDictionary =
+            [[NSThread currentThread] threadDictionary];
+    if (appearance != nil)
+        [threadDictionary setObject:appearance forKey:NSAppearanceThreadCurrentKey];
+    else
+        [threadDictionary removeObjectForKey:NSAppearanceThreadCurrentKey];
+}
+
++ (NSAppearance *)currentDrawingAppearance
+{
+    return [self currentAppearance];
 }
 
 + (NSAppearance *) appearanceNamed: (NSAppearanceName) name {
@@ -88,6 +111,19 @@ static NSMutableDictionary *_namedAppearances = nil;
 
 - (NSAppearanceName) name {
     return _name;
+}
+
+- (void)performAsCurrentDrawingAppearance:(void (^)(void))block
+{
+    if (block == nil)
+        return;
+    NSMutableArray *stack = [[self class] _drawingAppearanceStackForCurrentThread];
+    [stack addObject:self];
+    @try {
+        block();
+    } @finally {
+        [stack removeLastObject];
+    }
 }
 
 - (BOOL) allowsVibrancy {

@@ -44,6 +44,7 @@ class CAMetalDrawableActual;
 	std::array<NSUInteger, 3> _queuedDrawables;
 	NSUInteger _queuedDrawableCount;
 	uint8_t _usableDrawablesBitmap;
+	BOOL _drawableCreationUnavailable;
 	NSCondition* _drawableCondition;
 	std::shared_ptr<CAMetalDrawableActual> _lastPresentedDrawable;
 

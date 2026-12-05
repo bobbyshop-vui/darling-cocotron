@@ -39,6 +39,8 @@
 #import "X11Window.h"
 #import <X11/Xatom.h>
 #import <X11/Xutil.h>
+#include <float.h>
+#include "X11SizeHints.h"
 
 // Input method composition. Input methods such as IBus with Unikey keep
 // what is being typed as preedit text until a word is complete; with no
@@ -481,19 +483,9 @@ static NSData *makeWindowIcon() {
 - (void) setStyleMaskInternal: (NSUInteger) mask force: (BOOL) force {
     if (force || (mask & NSWindowStyleMaskResizable) !=
                          (_styleMask & NSWindowStyleMaskResizable)) {
-        XSizeHints *sh = XAllocSizeHints();
-        if (mask & NSWindowStyleMaskResizable) {
-            // Make resizable
-            sh->flags = 0;
-        } else {
-            // Make non-resizable
-            sh->flags = PMinSize | PMaxSize;
-            sh->min_width = sh->max_width = _frame.size.width;
-            sh->min_height = sh->max_height = _frame.size.height;
-        }
-
-        XSetWMSizeHints(_display, _window, sh, XA_WM_NORMAL_HINTS);
-        XFree(sh);
+        [self updateSizeHintsForStyleMask: mask
+                                  minSize: [_delegate minSize]
+                                  maxSize: [_delegate maxSize]];
     }
 
     if (!_mapped) {
@@ -526,6 +518,45 @@ static NSData *makeWindowIcon() {
                    SubstructureNotifyMask | SubstructureRedirectMask,
                    (XEvent *) &event);
     }
+}
+
+// Advertise AppKit size limits through ICCCM WM_NORMAL_HINTS so the window
+// manager can honor them when it handles top-level resize requests.
+- (void) updateSizeHintsForStyleMask: (NSUInteger) mask
+                             minSize: (NSSize) minimum
+                             maxSize: (NSSize) maximum {
+    XSizeHints *hints = XAllocSizeHints();
+    if (hints == NULL)
+        return;
+
+    hints->flags = 0;
+    if (mask & NSWindowStyleMaskResizable) {
+        if (!NSEqualSizes(minimum, NSZeroSize)) {
+            hints->flags |= PMinSize;
+            hints->min_width = X11MinimumSizeHint(minimum.width);
+            hints->min_height = X11MinimumSizeHint(minimum.height);
+        }
+        if (maximum.width != FLT_MAX || maximum.height != FLT_MAX) {
+            hints->flags |= PMaxSize;
+            hints->max_width = X11MaximumSizeHint(maximum.width);
+            hints->max_height = X11MaximumSizeHint(maximum.height);
+        }
+    } else {
+        int width = X11FixedSizeHint(_frame.size.width);
+        int height = X11FixedSizeHint(_frame.size.height);
+        hints->flags = PMinSize | PMaxSize;
+        hints->min_width = hints->max_width = width;
+        hints->min_height = hints->max_height = height;
+    }
+
+    XSetWMSizeHints(_display, _window, hints, XA_WM_NORMAL_HINTS);
+    XFree(hints);
+}
+
+- (void) setMinSize: (NSSize) minSize maxSize: (NSSize) maxSize {
+    [self updateSizeHintsForStyleMask: _styleMask
+                              minSize: minSize
+                              maxSize: maxSize];
 }
 
 - (void) setStyleMask: (NSUInteger) mask {
@@ -584,6 +615,10 @@ static NSData *makeWindowIcon() {
         mask |= PointerMotionMask;
     }
     XSelectInput(_display, _window, mask);
+
+    [self updateSizeHintsForStyleMask: _styleMask
+                              minSize: [_delegate minSize]
+                              maxSize: [_delegate maxSize]];
 
     // TODO: background color
 }
@@ -709,6 +744,9 @@ static NSData *makeWindowIcon() {
                       frame.size.width, frame.size.height);
     [self invalidateContextWithNewSize: frame.size];
     _frame = frame;
+    [self updateSizeHintsForStyleMask: _styleMask
+                              minSize: [_delegate minSize]
+                              maxSize: [_delegate maxSize]];
 }
 
 - (void) setHasShadow: (BOOL) value {

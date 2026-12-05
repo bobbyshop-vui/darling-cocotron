@@ -73,6 +73,10 @@
 - (void) setLastKnownCursorPosition: (CGPoint) point;
 
 - (void) setStyleMaskInternal: (NSUInteger) styleMask force: (BOOL) force;
+- (void) setMinSize: (NSSize) minSize maxSize: (NSSize) maxSize;
+- (void) updateSizeHintsForStyleMask: (NSUInteger) styleMask
+                             minSize: (NSSize) minSize
+                             maxSize: (NSSize) maxSize;
 
 @end
 

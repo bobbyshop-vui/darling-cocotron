@@ -17,11 +17,24 @@
  * along with Darling.  If not, see <http://www.gnu.org/licenses/>.
  */
 
- #import <AppKit/NSMenuItemCell.h>
+#import <AppKit/NSMenuItemCell.h>
+#import <AppKit/NSMenuItemCell+XcodeAdditions.h>
 
  @implementation NSMenuItemCell
 
- @synthesize menuItem = _menuItem;
+- (NSMenuItem *) menuItem {
+    return _menuItem;
+}
+
+- (void) setMenuItem: (NSMenuItem *) menuItem {
+    if (_menuItem == menuItem)
+        return;
+    [menuItem retain];
+    [_menuItem release];
+    _menuItem = menuItem;
+    [self setNeedsSizing: YES];
+    [self setNeedsDisplay: YES];
+}
 
  - initWithCoder: (NSCoder *) coder {
     self = [super initWithCoder: coder];

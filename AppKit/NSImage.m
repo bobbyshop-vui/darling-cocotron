@@ -587,6 +587,45 @@ static NSImage *NSImageCreateStandardTemplateImage(NSString *name) {
     return image;
 }
 
++ (instancetype)imageWithSystemSymbolName:(NSString *)name
+                 accessibilityDescription:(NSString *)description {
+    (void)description;
+    if (name == nil)
+        return nil;
+
+    // System symbols are resolved only from AppKit's own bundle. A missing
+    // resource has no suitable symbol image to return.
+    NSBundle *systemBundle = [NSBundle bundleForClass:self];
+    NSImage *image = [systemBundle imageForResource:name];
+    if (image == nil)
+        image = [NSAssetCatalog imageNamed:name
+                                  inBundles:[NSArray arrayWithObject:systemBundle]];
+    [image setAccessibilityDescription:description];
+    return image;
+}
+
++ (instancetype)imageWithSymbolName:(NSString *)name variableValue:(double)value {
+    return [self imageWithSymbolName:name
+                              bundle:[NSBundle mainBundle]
+                       variableValue:value];
+}
+
++ (instancetype)imageWithSymbolName:(NSString *)name
+                             bundle:(NSBundle *)bundle
+                      variableValue:(double)value {
+    // The asset-catalog raster decoder does not expose variable-symbol data.
+    (void)value;
+    if (name == nil)
+        return nil;
+
+    NSBundle *sourceBundle = bundle != nil ? bundle : [NSBundle mainBundle];
+    NSImage *image = [sourceBundle imageForResource:name];
+    if (image == nil)
+        image = [NSAssetCatalog imageNamed:name
+                                  inBundles:[NSArray arrayWithObject:sourceBundle]];
+    return image;
+}
+
 - (void) encodeWithCoder: (NSCoder *) coder {
     [self isValid];
     if ([coder allowsKeyedCoding]) {

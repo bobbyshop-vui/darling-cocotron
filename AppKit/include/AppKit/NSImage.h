@@ -20,7 +20,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSBitmapImageRep.h>
 #import <AppKit/NSGraphics.h>
 
-@class NSImageRep, NSGraphicsContext;
+@class NSImageRep, NSGraphicsContext, NSBundle;
 
 typedef enum {
     NSImageCacheDefault,
@@ -88,6 +88,12 @@ typedef enum {
 + (BOOL) canInitWithPasteboard: (NSPasteboard *) pasteboard;
 
 + imageNamed: (NSString *) name;
++ (instancetype)imageWithSystemSymbolName:(NSString *)name
+                 accessibilityDescription:(NSString *)description;
++ (instancetype)imageWithSymbolName:(NSString *)name variableValue:(double)value;
++ (instancetype)imageWithSymbolName:(NSString *)name
+                             bundle:(NSBundle *)bundle
+                      variableValue:(double)value;
 
 - initWithSize: (NSSize) size;
 - initWithData: (NSData *) data;

@@ -1219,10 +1219,12 @@ static NSInteger NSWindowIndexForEdge(NSRectEdge edge) {
 
 - (void) setMinSize: (NSSize) size {
     _minSize = size;
+    [_platformWindow setMinSize: _minSize maxSize: _maxSize];
 }
 
 - (void) setMaxSize: (NSSize) size {
     _maxSize = size;
+    [_platformWindow setMinSize: _minSize maxSize: _maxSize];
 }
 
 - (void) setContentMinSize: (NSSize) value {

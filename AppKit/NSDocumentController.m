@@ -26,6 +26,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSOpenPanel.h>
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSWindowController.h>
+#import <Foundation/NSUserDefaults.h>
 #import <objc/runtime.h>
 
 @interface _NSUnsupportedDocument : NSObject

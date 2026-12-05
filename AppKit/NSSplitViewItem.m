@@ -121,6 +121,22 @@
     _springLoaded = springLoaded;
 }
 
+- (BOOL) automaticallyAdjustsSafeAreaInsets {
+    return _automaticallyAdjustsSafeAreaInsets;
+}
+
+- (void) setAutomaticallyAdjustsSafeAreaInsets: (BOOL) automaticallyAdjustsSafeAreaInsets {
+    _automaticallyAdjustsSafeAreaInsets = automaticallyAdjustsSafeAreaInsets;
+}
+
+- (NSTitlebarSeparatorStyle) titlebarSeparatorStyle {
+    return _titlebarSeparatorStyle;
+}
+
+- (void) setTitlebarSeparatorStyle: (NSTitlebarSeparatorStyle) titlebarSeparatorStyle {
+    _titlebarSeparatorStyle = titlebarSeparatorStyle;
+}
+
 - (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
 {
     return [NSMethodSignature signatureWithObjCTypes: "v@:"];

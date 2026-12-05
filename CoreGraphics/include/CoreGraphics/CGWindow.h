@@ -81,6 +81,7 @@ typedef uint32_t CGWindowID;
 
 - (void) setLevel: (int) value;
 - (void) setStyleMask: (NSUInteger) mask;
+- (void) setMinSize: (NSSize) minSize maxSize: (NSSize) maxSize;
 - (void) setTitle: (NSString *) title;
 - (void) setFrame: (CGRect) frame;
 - (void) setOpaque: (BOOL) value;

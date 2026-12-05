@@ -28,6 +28,7 @@ typedef NSString *NSColorName;
 typedef NSString *NSColorSpaceName;
 
 @class NSImage;
+@class NSAppearance;
 @class NSPasteboard;
 @class NSColorSpace;
 @class CIColor;
@@ -241,6 +242,8 @@ typedef NS_ENUM(NSInteger, NSColorSystemEffect) {
 
 + (NSColor *) colorWithCatalogName: (NSString *) catalogName
                          colorName: (NSString *) colorName;
++ (NSColor *) colorWithName: (NSColorName) colorName
+            dynamicProvider: (NSColor *(^)(NSAppearance *appearance)) provider;
 
 + (NSColor *) colorNamed: (NSColorName) name bundle: (NSBundle *) bundle;
 + (NSColor *) colorNamed: (NSColorName) name;

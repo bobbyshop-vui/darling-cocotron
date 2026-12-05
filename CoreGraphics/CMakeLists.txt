@@ -21,6 +21,7 @@ set_property(SOURCE
 	XcodeLazySymbolsCGS.m
 	CGBitmapContext.m
 	CGColor.m
+	CGColorConversionInfo.m
 	CGColorSpace.m
 	CGContext.m
 	CGDataConsumer.m
@@ -74,6 +75,7 @@ set(CoreGraphics_sources
 	XcodeLazySymbolsCGS.m
 	CGBitmapContext.m
 	CGColor.m
+	CGColorConversionInfo.m
 	CGColorSpace.m
 	CGContext.m
 	CGDataConsumer.m

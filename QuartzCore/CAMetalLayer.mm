@@ -26,6 +26,26 @@
 #import <Metal/stubs.h>
 
 #include <algorithm>
+#include <exception>
+#include <OpenGL/glext.h>
+#include "GLStringExtensions.h"
+
+static bool hasGLExtension(const char *expected) {
+	GLint extensionCount = 0;
+	glGetIntegerv(GL_NUM_EXTENSIONS, &extensionCount);
+	for (GLint i = 0; i < extensionCount; ++i) {
+		const GLubyte *extension = glGetStringi(GL_EXTENSIONS, (GLuint)i);
+		if (darlingGLExtensionNameMatches((const char *)extension, expected)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool hasMemoryObjectExtensions() {
+	return hasGLExtension("GL_EXT_memory_object") &&
+	       hasGLExtension("GL_EXT_memory_object_fd");
+}
 
 #import "CALayerInternal.h"
 
@@ -232,6 +252,7 @@ static void reportGLErrors(void) {
 		_developerHUDProperties = [NSDictionary new];
 
 		_drawableCondition = [NSCondition new];
+		_drawableCreationUnavailable = YES;
 	}
 	return self;
 }
@@ -368,7 +389,7 @@ static void reportGLErrors(void) {
 
 	NSDate* endTime = [NSDate dateWithTimeIntervalSinceNow: 1];
 
-	while (_usableDrawablesBitmap == 0) {
+	while (_usableDrawablesBitmap == 0 && !_drawableCreationUnavailable) {
 		if (_allowsNextDrawableTimeout) {
 			if (![_drawableCondition waitUntilDate: endTime]) {
 				break;
@@ -378,8 +399,8 @@ static void reportGLErrors(void) {
 		}
 	}
 
-	if (_usableDrawablesBitmap == 0) {
-		// timeout reached
+	if (_usableDrawablesBitmap == 0 || _drawableCreationUnavailable) {
+		// no drawable is available
 		[_drawableCondition unlock];
 		return nil;
 	}
@@ -433,6 +454,7 @@ static void reportGLErrors(void) {
 - (void)recreateDrawables
 {
 	[_drawableCondition lock];
+	_drawableCreationUnavailable = YES;
 
 	// drop all queued presentations
 	for (NSUInteger i = 0; i < _queuedDrawableCount; ++i) {
@@ -457,6 +479,7 @@ static void reportGLErrors(void) {
 
 	if (!_device || !_context || _drawableSize.width == 0 || _drawableSize.height == 0) {
 		// can't create new drawables
+		[_drawableCondition broadcast];
 		[_drawableCondition unlock];
 		return;
 	}
@@ -477,18 +500,36 @@ static void reportGLErrors(void) {
 	}
 
 	CGLContextObj prev = CGLGetCurrentContext();
-	CGLSetCurrentContext(_context.glContext);
+	if (CGLSetCurrentContext(_context.glContext) != kCGLNoError ||
+	    !hasMemoryObjectExtensions()) {
+		CGLSetCurrentContext(prev);
+		[_drawableCondition broadcast];
+		[_drawableCondition unlock];
+		return;
+	}
 
 	// now let's start creating the new drawables
-	for (size_t i = 0; i < _maximumDrawableCount; ++i) {
-		_drawables[i] = std::make_shared<CAMetalDrawableActual>(self, _drawableSize, i, pixelFormat, ((MTLDeviceInternal*)self.device).device, _context.glContext);
-		_usableDrawablesBitmap |= 1u << i;
+	try {
+		for (size_t i = 0; i < _maximumDrawableCount; ++i) {
+			_drawables[i] = std::make_shared<CAMetalDrawableActual>(self, _drawableSize, i, pixelFormat, ((MTLDeviceInternal*)self.device).device, _context.glContext);
+			_usableDrawablesBitmap |= 1u << i;
+		}
+	} catch (...) {
+		for (auto& drawable: _drawables) {
+			if (drawable) {
+				drawable->disown();
+			}
+			drawable = nullptr;
+		}
+		_usableDrawablesBitmap = 0;
+		CGLSetCurrentContext(prev);
+		[_drawableCondition broadcast];
+		[_drawableCondition unlock];
+		return;
 	}
+	_drawableCreationUnavailable = NO;
 
-	// now signal the right number of waiters
-	for (size_t i = 0; i < _maximumDrawableCount; ++i) {
-		[_drawableCondition signal];
-	}
+	[_drawableCondition broadcast];
 
 	[_drawableCondition unlock];
 

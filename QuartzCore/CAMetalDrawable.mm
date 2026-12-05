@@ -30,6 +30,7 @@
 #include <OpenGL/gl.h>
 #include <OpenGL/glext.h>
 #include <indium/indium.private.hpp>
+#include <stdexcept>
 
 namespace DynamicVK = Indium::DynamicVK;
 

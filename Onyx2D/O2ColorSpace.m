@@ -56,30 +56,35 @@ const CFStringRef kO2ColorSpaceExtendedLinearGray =
 - initWithDeviceGray {
     _type = kO2ColorSpaceModelMonochrome;
     _isPlatformRGB = NO;
+    _isDeviceDependent = YES;
     return self;
 }
 
 - initWithDeviceRGB {
     _type = kO2ColorSpaceModelRGB;
     _isPlatformRGB = NO;
+    _isDeviceDependent = YES;
     return self;
 }
 
 - initWithDeviceCMYK {
     _type = kO2ColorSpaceModelCMYK;
     _isPlatformRGB = NO;
+    _isDeviceDependent = YES;
     return self;
 }
 
 - initWithPlatformRGB {
     _type = kO2ColorSpaceModelRGB;
     _isPlatformRGB = NO;
+    _isDeviceDependent = YES;
     return self;
 }
 
 - initWithPattern {
     _type = kO2ColorSpaceModelPattern;
     _isPlatformRGB = NO;
+    _isDeviceDependent = YES;
     return self;
 }
 
@@ -108,6 +113,7 @@ O2ColorSpaceRef O2ColorSpaceCreateDeviceRGB(void) {
     O2ColorSpaceRef self = [O2ColorSpace allocWithZone: NULL];
     self->_type = kO2ColorSpaceModelRGB;
     self->_isPlatformRGB = NO;
+    self->_isDeviceDependent = YES;
     return self;
 }
 
@@ -136,6 +142,7 @@ O2ColorSpaceRef O2ColorSpaceCreateWithName(CFStringRef name) {
     if (CFStringCompare(name, kO2ColorSpaceSRGB, 0) == kCFCompareEqualTo) {
         O2ColorSpaceRef cs = [[O2ColorSpace alloc] initWithDeviceRGB];
         cs->_name = kO2ColorSpaceSRGB;
+        cs->_isDeviceDependent = NO;
         return cs;
     }
     if (CFStringCompare(name, kO2ColorSpaceDisplayP3, 0) == kCFCompareEqualTo) {
@@ -155,17 +162,33 @@ O2ColorSpaceRef O2ColorSpaceCreateWithName(CFStringRef name) {
     int i;
     for (i = 0; i < (int) (sizeof(grayNames) / sizeof(grayNames[0])); i++)
         if (CFStringCompare(name, *grayNames[i], 0) == kCFCompareEqualTo)
-            return [[O2ColorSpace alloc] initWithDeviceGray];
+        {
+            O2ColorSpaceRef cs = [[O2ColorSpace alloc] initWithDeviceGray];
+            cs->_isDeviceDependent = NO;
+            return cs;
+        }
     for (i = 0; i < (int) (sizeof(rgbNames) / sizeof(rgbNames[0])); i++)
         if (CFStringCompare(name, *rgbNames[i], 0) == kCFCompareEqualTo)
-            return [[O2ColorSpace alloc] initWithDeviceRGB];
+        {
+            O2ColorSpaceRef cs = [[O2ColorSpace alloc] initWithDeviceRGB];
+            cs->_isDeviceDependent = NO;
+            return cs;
+        }
     if (CFStringCompare(name, kO2ColorSpaceGenericCMYK, 0) == kCFCompareEqualTo)
-        return [[O2ColorSpace alloc] initWithDeviceCMYK];
+    {
+        O2ColorSpaceRef cs = [[O2ColorSpace alloc] initWithDeviceCMYK];
+        cs->_isDeviceDependent = NO;
+        return cs;
+    }
     return NULL;
 }
 
 BOOL O2ColorSpaceIsPlatformRGB(O2ColorSpaceRef self) {
     return self->_isPlatformRGB;
+}
+
+BOOL O2ColorSpaceIsDeviceDependent(O2ColorSpaceRef self) {
+    return self->_isDeviceDependent;
 }
 
 size_t O2ColorSpaceGetNumberOfComponents(O2ColorSpaceRef self) {
@@ -218,6 +241,7 @@ O2ColorSpaceModel O2ColorSpaceGetModel(O2ColorSpaceRef self) {
                     (hival + 1);
 
     _type = kO2ColorSpaceModelIndexed;
+    _isDeviceDependent = YES;
     _base = [baseColorSpace retain];
     _hival = hival;
     _bytes = NSZoneMalloc(NSDefaultMallocZone(), max);
@@ -286,6 +310,7 @@ O2ColorSpaceModel O2ColorSpaceGetModel(O2ColorSpaceRef self) {
     }
 
     _type = kO2ColorSpaceModelDeviceN;
+    _isDeviceDependent = YES;
     _alternateSpace = O2ColorSpaceRetain(altSpace);
     _tintTransform = O2FunctionRetain(tintTransform);
     return self;

@@ -20,6 +20,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <AppKit/NSApplication.h>
+#import <AppKit/NSAppearance.h>
 #import <AppKit/NSBitmapImageRep.h>
 #import <AppKit/NSClipView.h>
 #import <AppKit/NSColor.h>
@@ -110,6 +111,9 @@ const NSViewFullScreenModeOptionKey NSFullScreenModeApplicationPresentationOptio
 - (CGAffineTransform) transformFromWindow;
 - (CGAffineTransform) transformToWindow;
 - (CGAffineTransform) transformToLayer;
+- (NSAppearance *)_appearanceForDrawing;
+- (void)_displayRectIgnoringOpacity:(NSRect)rect;
+- (void)_displayRectIgnoringOpacity:(NSRect)rect inContext:(NSGraphicsContext *)context;
 - (void) _trackingAreasChanged;
 @end
 
@@ -3049,6 +3053,13 @@ static NSView *viewBeingPrinted = nil;
 }
 
 - (void) displayRectIgnoringOpacity: (NSRect) rect {
+    NSAppearance *appearance = [self _appearanceForDrawing];
+    [appearance performAsCurrentDrawingAppearance:^{
+        [self _displayRectIgnoringOpacity:rect];
+    }];
+}
+
+- (void)_displayRectIgnoringOpacity:(NSRect)rect {
     NSRect visibleRect = [self visibleRect];
 
     rect = NSIntersectionRect(rect, visibleRect);
@@ -3131,6 +3142,15 @@ static NSView *viewBeingPrinted = nil;
 - (void) displayRectIgnoringOpacity: (NSRect) rect
                           inContext: (NSGraphicsContext *) context
 {
+    NSAppearance *appearance = [self _appearanceForDrawing];
+    [appearance performAsCurrentDrawingAppearance:^{
+        [self _displayRectIgnoringOpacity:rect inContext:context];
+    }];
+}
+
+- (void)_displayRectIgnoringOpacity:(NSRect)rect
+                          inContext:(NSGraphicsContext *)context
+{
     if (context == nil)
         return;
 
@@ -3164,6 +3184,31 @@ static NSView *viewBeingPrinted = nil;
     }
 
     viewBeingPrinted = previousViewBeingPrinted;
+}
+
+- (NSAppearance *)_appearanceForDrawing
+{
+    for (NSView *view = self; view != nil; view = view->_superview) {
+        if (view->_appearance != nil)
+            return view->_appearance;
+    }
+
+    id environment = [self window];
+    SEL appearanceSelector = @selector(appearance);
+    if ([environment respondsToSelector:appearanceSelector]) {
+        NSAppearance *appearance = [environment performSelector:appearanceSelector];
+        if (appearance != nil)
+            return appearance;
+    }
+
+    environment = [NSApplication sharedApplication];
+    if ([environment respondsToSelector:appearanceSelector]) {
+        NSAppearance *appearance = [environment performSelector:appearanceSelector];
+        if (appearance != nil)
+            return appearance;
+    }
+
+    return [NSAppearance currentDrawingAppearance];
 }
 
 - (void) drawRect: (NSRect) rect {

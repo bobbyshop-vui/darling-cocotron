@@ -45,10 +45,12 @@ APPKIT_EXPORT NSString *const NSAppearanceNameControlStrip; // Undocumented
 
 + (NSAppearance *) currentAppearance;
 + (void) setCurrentAppearance: (NSAppearance *) appearance;
++ (NSAppearance *) currentDrawingAppearance;
 
 + (NSAppearance *) appearanceNamed: (NSAppearanceName) name;
 
 - (NSAppearanceName) name;
+- (void) performAsCurrentDrawingAppearance: (void (^)(void))block;
 - (BOOL) allowsVibrancy;
 - (NSAppearanceName) bestMatchFromAppearancesWithNames:
         (NSArray *) appearances;

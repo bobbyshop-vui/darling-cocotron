@@ -1,0 +1,20 @@
+#ifndef CGCOLORCONVERSIONINFO_H
+#define CGCOLORCONVERSIONINFO_H
+
+#include <CoreGraphics/CGColorSpace.h>
+#include <CoreGraphics/CoreGraphicsExport.h>
+
+typedef const struct CGColorConversionInfo *CGColorConversionInfoRef;
+
+CF_IMPLICIT_BRIDGING_ENABLED
+
+COREGRAPHICS_EXPORT const CFStringRef kCGColorConversionBlackPointCompensation;
+COREGRAPHICS_EXPORT CGColorConversionInfoRef CGColorConversionInfoCreate(CGColorSpaceRef src, CGColorSpaceRef dst);
+COREGRAPHICS_EXPORT CGColorConversionInfoRef CGColorConversionInfoCreateWithOptions(CGColorSpaceRef src, CGColorSpaceRef dst, CFDictionaryRef options);
+COREGRAPHICS_EXPORT CGColorConversionInfoRef CGColorConversionInfoRetain(CGColorConversionInfoRef info);
+COREGRAPHICS_EXPORT void CGColorConversionInfoRelease(CGColorConversionInfoRef info);
+COREGRAPHICS_EXPORT CFTypeID CGColorConversionInfoGetTypeID(void);
+
+CF_IMPLICIT_BRIDGING_DISABLED
+
+#endif

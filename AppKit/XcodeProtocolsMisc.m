@@ -197,7 +197,7 @@ static NSRecursiveLock *NSOpenGLContextLock(NSOpenGLContext *context,
 
 @end
 
-@interface NSSplitViewItem (XcodeProtocolsMisc) <NSAnimatablePropertyContainer>
+@interface NSSplitViewItem (XcodeProtocolsMisc)
 @end
 
 @implementation NSSplitViewItem (XcodeProtocolsMisc)

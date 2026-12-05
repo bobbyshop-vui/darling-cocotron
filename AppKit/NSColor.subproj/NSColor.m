@@ -24,6 +24,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSColor_catalog.h>
 #import <AppKit/NSColorList.h>
 #import <AppKit/NSColorSpace.h>
+#import <AppKit/NSAppearance.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSRaise.h>
 
@@ -73,7 +74,158 @@ static NSColorSpaceName NSColorSpaceNameForComponentCount(NSInteger count) {
 - (NSColorName) colorName;
 @end
 
+@interface NSColor_dynamic : NSColor {
+    NSColorName _dynamicName;
+    NSColor *(^_dynamicProvider)(NSAppearance *);
+    NSColor *_lastResolvedColor;
+}
+- (id)initWithName:(NSColorName)name
+   dynamicProvider:(NSColor *(^)(NSAppearance *))provider;
+- (NSColor *)_resolvedColor;
+@end
+
+@implementation NSColor_dynamic
+
+- (id)initWithName:(NSColorName)name
+   dynamicProvider:(NSColor *(^)(NSAppearance *))provider
+{
+    if ((self = [super init]) != nil) {
+        _dynamicName = [name copy];
+        _dynamicProvider = [provider copy];
+    }
+    return self;
+}
+
+- (void)dealloc
+{
+    [_dynamicName release];
+    [_dynamicProvider release];
+    [_lastResolvedColor release];
+    [super dealloc];
+}
+
+- (NSColor *)_resolvedColor
+{
+    NSAppearance *appearance = [NSAppearance currentDrawingAppearance];
+    NSColor *resolved = _dynamicProvider ? _dynamicProvider(appearance) : nil;
+    if (resolved == self)
+        return nil;
+
+    @synchronized(self) {
+        if (resolved != _lastResolvedColor) {
+            [resolved retain];
+            [_lastResolvedColor release];
+            _lastResolvedColor = resolved;
+        }
+        return [[_lastResolvedColor retain] autorelease];
+    }
+}
+
+- (NSColorSpaceName)colorSpaceName
+{
+    return [[self _resolvedColor] colorSpaceName];
+}
+
+- (NSColorName)colorNameComponent
+{
+    return _dynamicName;
+}
+
+- (NSColorListName)catalogNameComponent
+{
+    return [[self _resolvedColor] catalogNameComponent];
+}
+
+- (NSImage *)patternImage
+{
+    return [[self _resolvedColor] patternImage];
+}
+
+- (NSInteger)numberOfComponents
+{
+    return [[self _resolvedColor] numberOfComponents];
+}
+
+- (CGFloat)alphaComponent
+{
+    return [[self _resolvedColor] alphaComponent];
+}
+
+- (void)getComponents:(CGFloat *)components
+{
+    [[self _resolvedColor] getComponents:components];
+}
+
+- (void)getWhite:(CGFloat *)white alpha:(CGFloat *)alpha
+{
+    [[self _resolvedColor] getWhite:white alpha:alpha];
+}
+
+- (void)getRed:(CGFloat *)red green:(CGFloat *)green blue:(CGFloat *)blue alpha:(CGFloat *)alpha
+{
+    [[self _resolvedColor] getRed:red green:green blue:blue alpha:alpha];
+}
+
+- (void)getHue:(CGFloat *)hue saturation:(CGFloat *)saturation brightness:(CGFloat *)brightness alpha:(CGFloat *)alpha
+{
+    [[self _resolvedColor] getHue:hue saturation:saturation brightness:brightness alpha:alpha];
+}
+
+- (void)getCyan:(CGFloat *)cyan magenta:(CGFloat *)magenta yellow:(CGFloat *)yellow black:(CGFloat *)black alpha:(CGFloat *)alpha
+{
+    [[self _resolvedColor] getCyan:cyan magenta:magenta yellow:yellow black:black alpha:alpha];
+}
+
+- (CGColorRef)CGColor
+{
+    return [[self _resolvedColor] CGColor];
+}
+
+- (NSColor *)colorUsingColorSpaceName:(NSColorSpaceName)spaceName
+{
+    return [[self _resolvedColor] colorUsingColorSpaceName:spaceName];
+}
+
+- (NSColor *)colorUsingColorSpaceName:(NSColorSpaceName)spaceName device:(NSDictionary *)device
+{
+    return [[self _resolvedColor] colorUsingColorSpaceName:spaceName device:device];
+}
+
+- (NSColor *)colorWithAlphaComponent:(CGFloat)alpha
+{
+    return [[self _resolvedColor] colorWithAlphaComponent:alpha];
+}
+
+- (void)setFill
+{
+    [[self _resolvedColor] setFill];
+}
+
+- (void)setStroke
+{
+    [[self _resolvedColor] setStroke];
+}
+
+@end
+
+static NSUInteger NSColorNextDynamicIdentifier = 0;
+
 @implementation NSColor
+
++ (NSColor *)colorWithName:(NSColorName)colorName
+           dynamicProvider:(NSColor *(^)(NSAppearance *))provider
+{
+    if (provider == nil)
+        return nil;
+    if (colorName == nil) {
+        @synchronized(self) {
+            colorName = [NSString stringWithFormat:@"NSColorDynamic-%llu",
+                         (unsigned long long)++NSColorNextDynamicIdentifier];
+        }
+    }
+    return [[[NSColor_dynamic alloc] initWithName:colorName
+                                  dynamicProvider:provider] autorelease];
+}
 
 - (void) encodeWithCoder: (NSCoder *) coder {
 

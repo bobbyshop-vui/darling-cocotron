@@ -78,6 +78,7 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
 
 @interface NSTextView ()
 - (void) _updateTypingAttributes;
+- (void) _registerAttributeUndoForRange: (NSRange) range;
 - (void) _replaceCharactersInRange: (NSRange) range
                         withString: (id) string
                useTypingAttributes: (BOOL) useTypingAttributes
@@ -860,7 +861,7 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
         return NSMakeRange(NSNotFound, 0);
 
     if (_isRichText)
-        return [[_textStorage string] lineRangeForRange: [self selectedRange]];
+        return [[_textStorage string] paragraphRangeForRange: [self selectedRange]];
     else
         return NSMakeRange(0, [[_textStorage string] length]);
 }
@@ -2554,8 +2555,7 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
     return result;
 }
 
-// Add attributes with undo support
-- (void) _addAttributes: (NSDictionary *) attributes range: (NSRange) range {
+- (void) _registerAttributeUndoForRange: (NSRange) range {
     if (_allowsUndo && self.undoManager) {
         [self breakUndoCoalescing];
 
@@ -2566,6 +2566,11 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
         [[self.undoManager prepareWithInvocationTarget: undoSetAttributes]
                 undoRedo: self.textStorage];
     }
+}
+
+// Add attributes with undo support
+- (void) _addAttributes: (NSDictionary *) attributes range: (NSRange) range {
+    [self _registerAttributeUndoForRange: range];
     [[self textStorage] addAttributes: attributes range: range];
 }
 
@@ -2580,16 +2585,7 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
 
 // Remove attributes with undo support
 - (void) _removeAttribute: (NSString *) key range: (NSRange) range {
-    if (_allowsUndo && self.undoManager) {
-        [self breakUndoCoalescing];
-
-        NSUndoSetAttributes *undoSetAttributes = [[[NSUndoSetAttributes alloc]
-                initWithAffectedRange: range
-                        layoutManager: self.layoutManager
-                          undoManager: self.undoManager] autorelease];
-        [[self.undoManager prepareWithInvocationTarget: undoSetAttributes]
-                undoRedo: self.textStorage];
-    }
+    [self _registerAttributeUndoForRange: range];
     [[self textStorage] removeAttribute: key range: range];
 }
 
@@ -2817,26 +2813,17 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
 }
 
 - (void) _setAlignment: (NSTextAlignment) alignment range: (NSRange) range {
-    NSMutableParagraphStyle *style = nil;
-
-    if ([[self textStorage] length] > 0)
-        style = [[[[self textStorage] attribute: NSParagraphStyleAttributeName
-                                        atIndex: range.location
-                                 effectiveRange: NULL] mutableCopy]
-                autorelease];
-
+    [self setAlignment: alignment range: range];
+    NSParagraphStyle *style = nil;
+    if ([self.textStorage length] == 0) {
+        style = [self defaultParagraphStyle];
+    } else if (range.location < [self.textStorage length]) {
+        style = [self.textStorage attribute: NSParagraphStyleAttributeName
+                                    atIndex: range.location
+                             effectiveRange: NULL];
+    }
     if (style == nil)
-        style = [[[NSParagraphStyle defaultParagraphStyle] mutableCopy]
-                autorelease];
-
-    [style setAlignment: alignment];
-
-    [self _addAttribute: NSParagraphStyleAttributeName
-                  value: style
-                  range: range];
-
-    // This method is always been called with the selected range - so update the
-    // typing attributes with that
+        style = [NSParagraphStyle defaultParagraphStyle];
     NSMutableDictionary *attributes =
             [[[self typingAttributes] mutableCopy] autorelease];
     [attributes setObject: style forKey: NSParagraphStyleAttributeName];
@@ -2971,17 +2958,14 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
 }
 
 - (void) changeFont: sender {
+    NSRange range = [self rangeForUserCharacterAttributeChange];
+    if (range.location == NSNotFound)
+        return;
+
     if (![self isRichText]) {
         NSFont *font = [sender convertFont: [self font]];
         [self setFont: font];
     } else {
-        NSRange range = [self rangeForUserCharacterAttributeChange];
-
-        if (range.location == NSNotFound) {
-            // Nothing to do
-            return;
-        }
-
         if (![self shouldChangeTextInRange: range replacementString: nil]) {
             return;
         }
@@ -2989,11 +2973,14 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
         int nextCharIndex = range.location;
         int maxCharIndex = NSMaxRange(range);
 
+        if (range.length > 0)
+            [self _registerAttributeUndoForRange: range];
+
         // Get each block of font attribute and switch to the font using the one
         // converted by the sender
         [_textStorage beginEditing];
 
-        while (nextCharIndex <= maxCharIndex) {
+        while (nextCharIndex < maxCharIndex) {
             NSRange effectiveRange = NSMakeRange(0, 0);
 
             NSFont *font = [_textStorage attribute: NSFontAttributeName
@@ -3033,43 +3020,47 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
 // making changes to textstorage attributes seems to wipe out the selection in
 // this codebase, the setSelectedRange calls shouldn't be neccessary
 - (void) alignCenter: sender {
+    NSRange selection = [self selectedRange];
     NSRange range = [self rangeForUserParagraphAttributeChange];
     if (range.location == NSNotFound) {
         return;
     }
     [self _setAlignment: NSCenterTextAlignment
-                  range: [self _rangeForSelectedParagraph]];
-    [self setSelectedRange: range];
+                  range: range];
+    [self setSelectedRange: selection];
 }
 
 - (void) alignLeft: sender {
+    NSRange selection = [self selectedRange];
     NSRange range = [self rangeForUserParagraphAttributeChange];
     if (range.location == NSNotFound) {
         return;
     }
     [self _setAlignment: NSLeftTextAlignment
-                  range: [self _rangeForSelectedParagraph]];
-    [self setSelectedRange: range];
+                  range: range];
+    [self setSelectedRange: selection];
 }
 
 - (void) alignRight: sender {
+    NSRange selection = [self selectedRange];
     NSRange range = [self rangeForUserParagraphAttributeChange];
     if (range.location == NSNotFound) {
         return;
     }
     [self _setAlignment: NSRightTextAlignment
-                  range: [self _rangeForSelectedParagraph]];
-    [self setSelectedRange: range];
+                  range: range];
+    [self setSelectedRange: selection];
 }
 
 - (void) alignJustified: sender {
+    NSRange selection = [self selectedRange];
     NSRange range = [self rangeForUserParagraphAttributeChange];
     if (range.location == NSNotFound) {
         return;
     }
     [self _setAlignment: NSJustifiedTextAlignment
-                  range: [self _rangeForSelectedParagraph]];
-    [self setSelectedRange: range];
+                  range: range];
+    [self setSelectedRange: selection];
 }
 
 - (void) underline: sender {
@@ -3078,10 +3069,28 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
     if (range.location == NSNotFound) {
         return;
     }
+    NSMutableDictionary *attributes =
+            [[[self typingAttributes] mutableCopy] autorelease];
+    if (range.length == 0) {
+        id underline = [attributes objectForKey: NSUnderlineStyleAttributeName];
+        BOOL wasUnderlined =
+                [underline respondsToSelector: @selector(integerValue)] &&
+                [underline integerValue] != 0;
+        if (wasUnderlined)
+            [attributes removeObjectForKey: NSUnderlineStyleAttributeName];
+        else
+            [attributes setObject: [NSNumber numberWithInt: NSUnderlineStyleSingle]
+                           forKey: NSUnderlineStyleAttributeName];
+        [self setTypingAttributes: attributes];
+        return;
+    }
+
     id underline = [_textStorage attribute: NSUnderlineStyleAttributeName
                                    atIndex: range.location
                             effectiveRange: NULL];
-    if (underline) {
+    BOOL wasUnderlined = [underline respondsToSelector: @selector(integerValue)] &&
+                         [underline integerValue] != 0;
+    if (wasUnderlined) {
         [self _removeAttribute: NSUnderlineStyleAttributeName range: range];
     } else {
         [self _addAttribute: NSUnderlineStyleAttributeName
@@ -3089,11 +3098,11 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
                       range: range];
     }
     [self setSelectedRange: range];
-
-    NSMutableDictionary *attributes =
-            [[[self typingAttributes] mutableCopy] autorelease];
-    [attributes setObject: [NSNumber numberWithInt: NSUnderlineStyleSingle]
-                   forKey: NSUnderlineStyleAttributeName];
+    if (wasUnderlined)
+        [attributes removeObjectForKey: NSUnderlineStyleAttributeName];
+    else
+        [attributes setObject: [NSNumber numberWithInt: NSUnderlineStyleSingle]
+                       forKey: NSUnderlineStyleAttributeName];
     [self setTypingAttributes: attributes];
 }
 
