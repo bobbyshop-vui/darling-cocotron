@@ -16,6 +16,10 @@ const CFStringRef kCGColorConversionBlackPointCompensation =
 @end
 
 @implementation CGColorConversionInfoObject
+- (CFTypeID)_cfTypeID {
+    return CGColorConversionInfoGetTypeID();
+}
+
 - (id)initWithSource:(CGColorSpaceRef)source
          destination:(CGColorSpaceRef)destination
                black:(Boolean)black {

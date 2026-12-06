@@ -47,7 +47,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     [coder encodeFloat: (float) _width forKey: @"NSWidth"];
     [coder encodeFloat: (float) _minWidth forKey: @"NSMinWidth"];
     [coder encodeFloat: (float) _maxWidth forKey: @"NSMaxWidth"];
-    [coder encodeBool: _isResizable forKey: @"NSIsResizeable"];
+    [coder encodeInteger: _resizingMask forKey: @"NSTableColumnResizingMask"];
+    [coder encodeBool: [self isResizable] forKey: @"NSIsResizeable"];
     [coder encodeBool: _isEditable forKey: @"NSIsEditable"];
 }
 
@@ -61,7 +62,17 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
         _width = [keyed decodeFloatForKey: @"NSWidth"];
         _minWidth = [keyed decodeFloatForKey: @"NSMinWidth"];
         _maxWidth = [keyed decodeFloatForKey: @"NSMaxWidth"];
-        _isResizable = [keyed decodeBoolForKey: @"NSIsResizeable"];
+        if ([keyed containsValueForKey: @"NSTableColumnResizingMask"])
+            _resizingMask =
+                    [keyed decodeIntegerForKey: @"NSTableColumnResizingMask"];
+        else if ([keyed containsValueForKey: @"NSIsResizeable"])
+            _resizingMask = [keyed decodeBoolForKey: @"NSIsResizeable"]
+                                    ? NSTableColumnUserResizingMask |
+                                              NSTableColumnAutoresizingMask
+                                    : NSTableColumnNoResizing;
+        else
+            _resizingMask = NSTableColumnUserResizingMask |
+                            NSTableColumnAutoresizingMask;
         _isEditable = [keyed decodeBoolForKey: @"NSIsEditable"];
     } else {
         [NSException raise: NSInvalidArgumentException
@@ -80,6 +91,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     _width = 100.0;
     _minWidth = 10.0;
     _maxWidth = FLT_MAX; // Doc.s say MAXFLOAT, mingw doesnt have MAXFLOAT yet
+    _resizingMask = NSTableColumnUserResizingMask |
+                    NSTableColumnAutoresizingMask;
 
     _headerCell = [[NSTableHeaderCell alloc] initTextCell: @""];
     _dataCell = [[NSTextFieldCell alloc] initTextCell: @""];
@@ -135,7 +148,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 }
 
 - (BOOL) isResizable {
-    return _isResizable;
+    // Keep the legacy ivar in place for ABI compatibility; the mask is authoritative.
+    return (_resizingMask & NSTableColumnUserResizingMask) != 0;
 }
 
 - (BOOL) isEditable {
@@ -186,7 +200,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 }
 
 - (void) setResizable: (BOOL) flag {
-    _isResizable = flag;
+    [self setResizingMask: flag
+                               ? NSTableColumnUserResizingMask |
+                                         NSTableColumnAutoresizingMask
+                               : NSTableColumnNoResizing];
 }
 
 - (void) setEditable: (BOOL) flag {
