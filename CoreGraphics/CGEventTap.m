@@ -138,6 +138,9 @@ typedef struct {
 	uint64_t _created;
 	// The tap was disabled because it took too long.
 	BOOL _timedOut;
+	// The event the active callback is running for now, NULL outside of it.
+	// Example (#bybylang): tap.calloutPass = pass while callback(pass.event) runs
+	CGEventPass* _calloutPass;
 	// When the tap last gave back an event that it had for more than half of the time, and whose event that was.
 	uint64_t _slowAt;
 	pid_t _slowFor;
@@ -968,7 +971,12 @@ static void cgEventTapCallout(CFMachPortRef mp, void* msg, CFIndex size, void* i
 
 		called = YES;
 		enterCallback();
+		// a callback can run a run loop and be called again
+		// Example (#bybylang): previous = tap.calloutPass; tap.calloutPass = pass; callback(); tap.calloutPass = previous
+		CGEventPass* previous = tap->_calloutPass;
+		tap->_calloutPass = pass;
 		returned = tap->_callback((CGEventTapProxy) tap, CGEventGetType(event), event, tap->_userInfo);
+		tap->_calloutPass = previous;
 		leaveCallback();
 		if (before != nil && (returned != event || ![(CGEvent*) event hasSameContentAs: before]))
 			_CGSEventSetClientData(event, NULL);
@@ -1546,19 +1554,16 @@ void CGEventTapPostEvent(CGEventTapProxy proxy, CGEventRef event)
 
 	pass->event = (CGEventRef) e;
 
-	pthread_mutex_lock(&g_lock);
-	// Posted for an event of another process: that one takes it on from this tap.
-	for (CGEventPass* held in g_pending)
+	// Posted for an event of another process: that one takes it on from this tap. The tap can hold several events,
+	// also of several processes, so only the one its callback runs for says where this one goes.
+	// Example (#bybylang): if tap.calloutPass is from(process) then send(process, e)
+	CGEventPass* current = tap->_calloutPass;
+	if (current != nil && current->answerPort != MACH_PORT_NULL)
 	{
-		if (held->waiting == tap && held->answerPort != MACH_PORT_NULL)
-		{
-			_CGEventPortPostAfterTap(held->answerPort, held->ticket, (CGEventRef) e);
-			pthread_mutex_unlock(&g_lock);
-			[pass release];
-			return;
-		}
+		_CGEventPortPostAfterTap(current->answerPort, current->ticket, (CGEventRef) e);
+		[pass release];
+		return;
 	}
-	pthread_mutex_unlock(&g_lock);
 
 	_CGEventStateRecordEvent((CGEventRef) e);
 
