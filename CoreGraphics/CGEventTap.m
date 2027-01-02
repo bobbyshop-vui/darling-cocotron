@@ -107,6 +107,10 @@ static uint64_t nowNs(void)
 	pid_t asker;
 	CGTapTicket ticket;
 	CGEvent* original;
+	// While a tap's callback runs for the event: that tap, and the place of this run among all callbacks that began
+	// (the highest is the innermost); 0 otherwise. Both are read and written with g_lock held.
+	CGEventTap* calloutTap;
+	uint64_t callout;
 }
 @end
 
@@ -138,9 +142,6 @@ typedef struct {
 	uint64_t _created;
 	// The tap was disabled because it took too long.
 	BOOL _timedOut;
-	// The event the active callback is running for now, NULL outside of it.
-	// Example (#bybylang): tap.calloutPass = pass while callback(pass.event) runs
-	CGEventPass* _calloutPass;
 	// When the tap last gave back an event that it had for more than half of the time, and whose event that was.
 	uint64_t _slowAt;
 	pid_t _slowFor;
@@ -171,6 +172,8 @@ static CGEventTap** g_taps;
 static size_t g_tapCount, g_tapCapacity;
 static uint32_t g_nextTapId = 1;
 static uint64_t g_nextPass;
+// Counts the callbacks of active taps that have begun (CGEventPass.callout).
+static uint64_t g_callouts;
 // Active taps that hold an event now.
 static NSMutableArray* g_pending;
 // Events that came after an event that is held (or after one of these) and wait to go on, in order.
@@ -971,12 +974,20 @@ static void cgEventTapCallout(CFMachPortRef mp, void* msg, CFIndex size, void* i
 
 		called = YES;
 		enterCallback();
-		// a callback can run a run loop and be called again
-		// Example (#bybylang): previous = tap.calloutPass; tap.calloutPass = pass; callback(); tap.calloutPass = previous
-		CGEventPass* previous = tap->_calloutPass;
-		tap->_calloutPass = pass;
+		// mark the event the callback runs for, for CGEventTapPostEvent
+		// Example (#bybylang): lock { mine = ++callouts; pass.callout = mine; pass.calloutTap = tap }
+		pthread_mutex_lock(&g_lock);
+		uint64_t mine = ++g_callouts;
+		pass->callout = mine;
+		pass->calloutTap = tap;
+		pthread_mutex_unlock(&g_lock);
 		returned = tap->_callback((CGEventTapProxy) tap, CGEventGetType(event), event, tap->_userInfo);
-		tap->_calloutPass = previous;
+		// unless the event timed out here and the next tap has marked it since
+		// Example (#bybylang): lock { if pass.callout == mine: pass.callout = 0 }
+		pthread_mutex_lock(&g_lock);
+		if (pass->callout == mine)
+			pass->callout = 0;
+		pthread_mutex_unlock(&g_lock);
 		leaveCallback();
 		if (before != nil && (returned != event || ![(CGEvent*) event hasSameContentAs: before]))
 			_CGSEventSetClientData(event, NULL);
@@ -1555,15 +1566,25 @@ void CGEventTapPostEvent(CGEventTapProxy proxy, CGEventRef event)
 	pass->event = (CGEventRef) e;
 
 	// Posted for an event of another process: that one takes it on from this tap. The tap can hold several events,
-	// also of several processes, so only the one its callback runs for says where this one goes.
-	// Example (#bybylang): if tap.calloutPass is from(process) then send(process, e)
-	CGEventPass* current = tap->_calloutPass;
+	// also of several processes, so only the one its callback runs for says where this one goes. The proxy is only
+	// compared: it may be NULL or no tap at all.
+	// Example (#bybylang): current = innermost(pending where waiting == tap and calloutTap == tap); if foreign(current) send
+	pthread_mutex_lock(&g_lock);
+	CGEventPass* current = nil;
+	// keep the held event whose callback began last; Example (#bybylang): current = max_by(callout, marked(tap))
+	for (CGEventPass* held in g_pending)
+	{
+		if (held->waiting == tap && held->calloutTap == tap && held->callout > (current ? current->callout : 0))
+			current = held;
+	}
 	if (current != nil && current->answerPort != MACH_PORT_NULL)
 	{
 		_CGEventPortPostAfterTap(current->answerPort, current->ticket, (CGEventRef) e);
+		pthread_mutex_unlock(&g_lock);
 		[pass release];
 		return;
 	}
+	pthread_mutex_unlock(&g_lock);
 
 	_CGEventStateRecordEvent((CGEventRef) e);
 
